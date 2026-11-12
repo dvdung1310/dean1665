@@ -1,0 +1,9 @@
+@extends('layouts.admin')
+@section('title',$user->exists ? 'Sửa tài khoản' : 'Thêm tài khoản')
+@section('content')
+<div class="admin-title"><div><h1>{{ $user->exists ? 'Sửa tài khoản' : 'Thêm tài khoản' }}</h1><p>Thông tin đăng nhập và vai trò quyết định các mục tài khoản được quản lý.</p></div></div>
+<form method="post" action="{{ $user->exists ? route('admin.users.update',$user) : route('admin.users.store') }}">@csrf @if($user->exists) @method('put') @endif
+<section class="panel"><div class="form-grid"><label>Họ tên<input name="name" value="{{ old('name',$user->name) }}" required></label><label>Email<input type="email" name="email" value="{{ old('email',$user->email) }}" required></label><label>Mật khẩu<input type="password" name="password" {{ $user->exists ? '' : 'required' }} autocomplete="new-password"><small>{{ $user->exists ? 'Để trống nếu không đổi mật khẩu.' : 'Tối thiểu 8 ký tự.' }}</small></label><label>Nhập lại mật khẩu<input type="password" name="password_confirmation" {{ $user->exists ? '' : 'required' }} autocomplete="new-password"></label></div></section>
+@if(!$user->is_admin)<section class="panel"><div class="panel-head"><div><h2>Vai trò</h2><p>Có thể gán nhiều vai trò; quyền sẽ được cộng gộp.</p></div></div><div class="role-options">@forelse($roles as $role)<label><input type="checkbox" name="roles[]" value="{{ $role->id }}" @checked(in_array($role->id,old('roles',$user->roles?->pluck('id')->all() ?? [])))><span><b>{{ $role->name }}</b><small>{{ count($role->permissions ?? []) }} quyền</small></span></label>@empty<p>Chưa có vai trò. Hãy tạo vai trò trước khi tạo tài khoản.</p>@endforelse</div></section>@else<section class="panel"><p>Tài khoản quản trị viên gốc luôn có toàn quyền và không cần gán vai trò.</p></section>@endif
+<div class="form-actions"><a href="{{ route('admin.users.index') }}">Hủy</a><button class="btn" type="submit">Lưu tài khoản</button></div></form>
+@endsection
