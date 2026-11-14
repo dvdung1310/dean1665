@@ -9,14 +9,13 @@
     .post-content h2,.post-content h3{scroll-margin-top:110px}
     @media(max-width:560px){.post-toc{padding:18px 16px}.post-toc li.toc-level-3{margin-left:10px}}
 </style>
-<div class="container breadcrumb"><a href="{{ route('home') }}">Trang chủ</a> / <a href="{{ route('news.index') }}">Kiến thức &amp; Tin tức</a> / {{ Str::limit($post->title,55) }}</div>
 <article class="container post-detail">
-    <header><span class="eyebrow">Kiến thức &amp; Tin tức</span><h1>{{ $post->title }}</h1><p class="post-lead">{{ $post->excerpt }}</p><div class="post-meta"><span>{{ $post->published_at->format('d/m/Y') }}</span><span>Người đăng: {{ $post->author?->name ?: 'Dean1665' }}</span></div></header>
+    <header><span class="eyebrow">Kiến thức &amp; Tin tức</span><h1>{{ $post->title }}</h1><p class="post-lead">{{ $post->excerpt }}</p><div class="post-meta"><span>{{ $post->published_at->format('d/m/Y') }}</span><span>Người đăng: {{ $post->author?->name ?: 'Dean1665' }}</span><span><i class="fa-regular fa-eye"></i> {{ number_format($post->views_count) }} lượt xem</span></div></header>
     @if($post->featuredImage)<figure><img src="{{ $post->featuredImage->url }}" alt="{{ $post->featuredImage->alt_text ?: $post->title }}"></figure>@endif
     <nav class="post-toc" id="post-toc" aria-label="Mục lục bài viết" hidden><h2>Mục lục bài viết</h2><ol></ol></nav>
     <div class="post-content ck-content" id="post-content-detail">{!! $post->content !!}</div>
 </article>
-@if($related->count())<section class="section cream"><div class="container"><div class="section-head"><div><span class="eyebrow">Có thể bạn quan tâm</span><h2>Bài viết mới</h2></div></div><div class="article-grid">@foreach($related as $item)<article class="article-card"><a class="article-image" href="{{ route('news.show',$item->slug) }}">@if($item->featuredImage)<img src="{{ $item->featuredImage->url }}">@else<span>🌱</span>@endif</a><div><small>{{ $item->published_at->format('d.m.Y') }}</small><h3><a href="{{ route('news.show',$item->slug) }}">{{ $item->title }}</a></h3><a class="read-more" href="{{ route('news.show',$item->slug) }}">Xem chi tiết →</a></div></article>@endforeach</div></div></section>@endif
+@if($related->count())<section class="section cream"><div class="container"><div class="section-head"><div><span class="eyebrow">Có thể bạn quan tâm</span><h2>Bài viết mới</h2></div></div><div class="article-grid">@foreach($related as $item)<article class="article-card"><a class="article-image" href="{{ route('news.show',$item->slug) }}">@if($item->featuredImage)<img src="{{ $item->featuredImage->url }}">@else<span>🌱</span>@endif</a><div><small>{{ $item->published_at->format('d.m.Y') }} · <i class="fa-regular fa-eye"></i> {{ number_format($item->views_count) }}</small><h3><a href="{{ route('news.show',$item->slug) }}">{{ $item->title }}</a></h3><a class="read-more" href="{{ route('news.show',$item->slug) }}">Xem chi tiết →</a></div></article>@endforeach</div></div></section>@endif
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const content = document.getElementById('post-content-detail');

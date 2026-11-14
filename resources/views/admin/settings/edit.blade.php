@@ -22,7 +22,54 @@
     </div></section>
     <section class="panel"><h2>SEO từng trang</h2>@foreach(['home'=>'Trang chủ','news'=>'Tin tức','contact'=>'Liên hệ'] as $key=>$label)@php($seoImageId=old("seo.$key.image_id",$settings["seo.$key.image_id"]??'')) @php($seoImage=$media->firstWhere('id',(int)$seoImageId))<div class="settings-grid seo-page-card"><h3 class="span-2">{{ $label }}</h3><label class="setting-field span-2">Tiêu đề SEO<input maxlength="180" name="seo[{{ $key }}][title]" value="{{ old("seo.$key.title",$settings["seo.$key.title"]??'') }}" placeholder="{{ $label }} | Dean1665"></label><label class="setting-field span-2">Mô tả SEO<textarea maxlength="320" rows="3" name="seo[{{ $key }}][description]">{{ old("seo.$key.description",$settings["seo.$key.description"]??'') }}</textarea></label><label class="setting-field span-2">Ảnh SEO<div class="compact-image-field"><select name="seo[{{ $key }}][image_id]" data-image-preview="seo-preview-{{ $key }}"><option value="" data-url="">Mặc định</option>@foreach($media as $image)<option value="{{ $image->id }}" data-url="{{ $image->url }}" @selected($seoImageId==$image->id)>{{ $image->name }}</option>@endforeach</select><span id="seo-preview-{{ $key }}" class="compact-image-preview">@if($seoImage)<img src="{{ $seoImage->url }}" alt="Ảnh SEO {{ $label }}">@else<i class="fa-regular fa-image"></i>@endif</span><button class="inline-image-upload" type="button"><i class="fa-solid fa-arrow-up-from-bracket"></i><span>{{ $seoImage?'Thay ảnh':'Thêm ảnh' }}</span></button><input class="inline-image-input" type="file" accept="image/*" hidden></div></label></div>@endforeach</section>
     <section class="panel"><h2>Cấu hình SMTP</h2><div class="settings-grid"><label class="setting-field">Host<input name="smtp[host]" value="{{ old('smtp.host',$settings['smtp.host']??'') }}"></label><label class="setting-field">Cổng<input type="number" name="smtp[port]" value="{{ old('smtp.port',$settings['smtp.port']??587) }}"></label><label class="setting-field">Tài khoản<input name="smtp[username]" value="{{ old('smtp.username',$settings['smtp.username']??'') }}"></label><label class="setting-field">Mật khẩu<input type="password" name="smtp[password]" placeholder="Để trống nếu không đổi"></label><label class="setting-field">Bảo mật<select name="smtp[encryption]"><option value="tls">TLS</option><option value="ssl">SSL</option><option value="none">Không mã hóa</option></select></label><label class="setting-field">Email gửi<input type="email" name="smtp[from_address]" value="{{ old('smtp.from_address',$settings['smtp.from_address']??'') }}"></label><label class="setting-field span-2">Tên người gửi<input name="smtp[from_name]" value="{{ old('smtp.from_name',$settings['smtp.from_name']??'') }}" placeholder="Dean1665"></label></div></section>
-    <section class="panel"><h2>Menu chính</h2><div class="menu-settings-list">@foreach(['home'=>'Trang chủ','news'=>'Tin tức','contact'=>'Liên hệ'] as $key=>$default)<div class="menu-setting-row"><label class="switch"><input type="checkbox" name="menu[{{ $key }}][enabled]" value="1" @checked(old("menu.$key.enabled",$settings["menu.$key.enabled"]??'1')==='1')><i></i></label><input name="menu[{{ $key }}][label]" value="{{ old("menu.$key.label",$settings["menu.$key.label"]??$default) }}"></div>@endforeach</div></section>
+    <section class="panel menu-builder" data-menu-builder>
+        <div class="menu-builder-head"><div><h2>Menu chính</h2><p>Thêm, sửa, xóa và tạo menu con. Để trống đường link nếu mục chỉ dùng để mở menu con.</p></div><button type="button" class="btn" data-menu-add><i class="fa-solid fa-plus"></i> Thêm menu</button></div>
+        <div class="menu-builder-columns"><span>Hiện</span><span>Tên menu</span><span>Đường link</span><span>Menu cha</span><span>Thứ tự</span></div>
+        <div class="menu-settings-list" data-menu-list>
+            @foreach(old('menu_items',$menuItems) as $index=>$item)
+            <div class="menu-setting-row" data-menu-row data-menu-id="{{ $item['id'] }}">
+                <input type="hidden" name="menu_items[{{ $index }}][id]" value="{{ $item['id'] }}" data-menu-field="id">
+                <label class="switch"><input type="hidden" name="menu_items[{{ $index }}][enabled]" value="0"><input type="checkbox" name="menu_items[{{ $index }}][enabled]" value="1" data-menu-field="enabled" @checked((bool)($item['enabled']??false))><i></i></label>
+                <input name="menu_items[{{ $index }}][label]" value="{{ $item['label'] }}" maxlength="80" placeholder="Tên menu" required data-menu-field="label">
+                <input name="menu_items[{{ $index }}][url]" value="{{ $item['url']??'' }}" maxlength="500" placeholder="/duong-dan hoặc https://..." data-menu-field="url">
+                <select name="menu_items[{{ $index }}][parent_id]" data-menu-field="parent"><option value="">— Menu cấp một —</option></select>
+                <div class="menu-row-actions"><b data-menu-position>{{ $loop->iteration }}</b><button type="button" title="Đưa lên" data-menu-up><i class="fa-solid fa-chevron-up"></i></button><button type="button" title="Đưa xuống" data-menu-down><i class="fa-solid fa-chevron-down"></i></button><button class="menu-row-delete" type="button" title="Xóa menu" data-menu-delete><i class="fa-regular fa-trash-can"></i></button></div>
+            </div>
+            @endforeach
+        </div>
+        <p class="menu-builder-empty" data-menu-empty>Chưa có mục menu. Hãy bấm “Thêm menu”.</p>
+    </section>
     <div class="settings-savebar"><button class="btn">Lưu cấu hình</button></div>
 </form>
+<template id="menu-row-template"><div class="menu-setting-row" data-menu-row data-menu-id=""><input type="hidden" data-menu-field="id"><label class="switch"><input type="hidden" value="0"><input type="checkbox" value="1" checked data-menu-field="enabled"><i></i></label><input maxlength="80" placeholder="Tên menu" required data-menu-field="label"><input maxlength="500" placeholder="/duong-dan hoặc https://..." data-menu-field="url"><select data-menu-field="parent"><option value="">— Menu cấp một —</option></select><div class="menu-row-actions"><b data-menu-position></b><button type="button" title="Đưa lên" data-menu-up><i class="fa-solid fa-chevron-up"></i></button><button type="button" title="Đưa xuống" data-menu-down><i class="fa-solid fa-chevron-down"></i></button><button class="menu-row-delete" type="button" title="Xóa menu" data-menu-delete><i class="fa-regular fa-trash-can"></i></button></div></div></template>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+    const builder=document.querySelector('[data-menu-builder]'); if(!builder)return;
+    const list=builder.querySelector('[data-menu-list]'),template=document.getElementById('menu-row-template'),empty=builder.querySelector('[data-menu-empty]');
+    const rows=()=>[...list.querySelectorAll('[data-menu-row]')];
+    function refresh(){
+        const items=rows().map(row=>({id:row.dataset.menuId,label:row.querySelector('[data-menu-field="label"]').value||'Menu mới'}));
+        rows().forEach((row,index)=>{
+            const id=row.dataset.menuId,parent=row.querySelector('[data-menu-field="parent"]'),selected=parent.dataset.selected??parent.value;
+            row.querySelectorAll('input,select').forEach(input=>{const field=input.dataset.menuField;if(field)input.name=`menu_items[${index}][${field==='parent'?'parent_id':field}]`;});
+            const hiddenEnabled=row.querySelector('.switch input[type="hidden"]'); if(hiddenEnabled)hiddenEnabled.name=`menu_items[${index}][enabled]`;
+            parent.innerHTML='<option value="">— Menu cấp một —</option>'+items.filter(item=>item.id!==id).map(item=>`<option value="${item.id}">${item.label.replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]))}</option>`).join('');
+            parent.value=items.some(item=>item.id===selected&&item.id!==id)?selected:''; delete parent.dataset.selected;
+            row.querySelector('[data-menu-position]').textContent=index+1;
+            row.querySelector('[data-menu-up]').disabled=index===0;
+            row.querySelector('[data-menu-down]').disabled=index===rows().length-1;
+        });
+        empty.hidden=rows().length>0;
+    }
+    rows().forEach(row=>{const parent=row.querySelector('[data-menu-field="parent"]');parent.dataset.selected=@json(old('menu_items',$menuItems)).find(item=>item.id===row.dataset.menuId)?.parent_id||'';});
+    builder.addEventListener('input',event=>{if(event.target.matches('[data-menu-field="label"]'))refresh();});
+    builder.addEventListener('click',event=>{
+        if(event.target.closest('[data-menu-add]')){const row=template.content.firstElementChild.cloneNode(true),id=`menu_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;row.dataset.menuId=id;row.querySelector('[data-menu-field="id"]').value=id;list.appendChild(row);refresh();row.querySelector('[data-menu-field="label"]').focus();}
+        const remove=event.target.closest('[data-menu-delete]');if(remove&&confirm('Xóa mục menu này?')){remove.closest('[data-menu-row]').remove();refresh();}
+        const up=event.target.closest('[data-menu-up]');if(up){const row=up.closest('[data-menu-row]'),previous=row.previousElementSibling;if(previous){list.insertBefore(row,previous);refresh();}}
+        const down=event.target.closest('[data-menu-down]');if(down){const row=down.closest('[data-menu-row]'),next=row.nextElementSibling;if(next){list.insertBefore(next,row);refresh();}}
+    });
+    refresh();
+});
+</script>
 @endsection

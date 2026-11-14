@@ -5,8 +5,41 @@
     $seoDescription = filled($siteSettings["seo.$pageKey.description"] ?? null) ? $siteSettings["seo.$pageKey.description"] : 'Dean1665.';
     $seoImage = $siteSettings["seo.$pageKey.image_url"] ?? asset('images/brand/thanhdat-logo.png');
     if (isset($post) && request()->routeIs('news.show')) { $seoTitle=$post->title; $seoDescription=$post->excerpt ?: $seoDescription; $seoImage=$post->featuredImage?->url ?: $seoImage; }
-    $menuEnabled = fn ($key) => ($siteSettings["menu.$key.enabled"] ?? '1') === '1';
-    $menuLabel = fn ($key, $default) => filled($siteSettings["menu.$key.label"] ?? null) ? $siteSettings["menu.$key.label"] : $default;
+    $mainMenu = json_decode($siteSettings['menu.items'] ?? '', true);
+    if (!is_array($mainMenu)) $mainMenu = [
+        ['id'=>'home','label'=>'Trang chủ','url'=>'/','parent_id'=>null,'enabled'=>true],
+        ['id'=>'about','label'=>'Giới thiệu','url'=>'/gioi-thieu','parent_id'=>null,'enabled'=>true],
+        ['id'=>'honors','label'=>'Vinh danh','url'=>'/vinh-danh','parent_id'=>null,'enabled'=>true],
+        ['id'=>'news','label'=>'Tin tức','url'=>'/tin-tuc-su-kien','parent_id'=>null,'enabled'=>true],
+        ['id'=>'contact','label'=>'Liên hệ','url'=>'/lien-he','parent_id'=>null,'enabled'=>true],
+        ['id'=>'submissions','label'=>'Nộp bài','url'=>'/nop-bai','parent_id'=>null,'enabled'=>true],
+        ['id'=>'policy','label'=>'Chính sách','url'=>'/chinh-sach','parent_id'=>null,'enabled'=>true],
+        ['id'=>'account','label'=>'Tài khoản','url'=>'/tai-khoan','parent_id'=>null,'enabled'=>true],
+    ];
+    $mainMenu = collect($mainMenu)->filter(fn ($item) => (bool)($item['enabled'] ?? false));
+    $menuUrl = fn ($item) => blank($item['url'] ?? null) ? '#' : (preg_match('~^(https?://|#)~i', $item['url']) ? $item['url'] : url('/'.ltrim($item['url'],'/')));
+    $menuActive = fn ($item) => filled($item['url'] ?? null) && !preg_match('~^https?://~i', $item['url']) && '/'.trim(request()->path(),'/') === '/'.trim($item['url'],'/');
+    $breadcrumbs = [];
+    if (!request()->routeIs('home')) {
+        $breadcrumbs[] = ['label' => 'Trang nhất', 'url' => route('home')];
+
+        if (request()->routeIs('news.*')) {
+            $breadcrumbs[] = ['label' => 'Tin Tức', 'url' => request()->routeIs('news.show') ? route('news.index') : null];
+            if (request()->routeIs('news.show') && isset($post)) $breadcrumbs[] = ['label' => $post->title, 'url' => null];
+        } elseif (request()->routeIs('about')) {
+            $breadcrumbs[] = ['label' => 'Giới thiệu', 'url' => null];
+        } elseif (request()->routeIs('contact')) {
+            $breadcrumbs[] = ['label' => 'Liên hệ', 'url' => null];
+        } elseif (request()->routeIs('policy')) {
+            $breadcrumbs[] = ['label' => 'Chính sách', 'url' => null];
+        } elseif (request()->routeIs('submissions.*')) {
+            $breadcrumbs[] = ['label' => 'Nộp bài', 'url' => request()->routeIs('submissions.create') ? route('submissions.index') : null];
+            if (request()->routeIs('submissions.create') && isset($competition)) $breadcrumbs[] = ['label' => $competition->name, 'url' => null];
+        } elseif (request()->routeIs('portal.*', 'account')) {
+            $breadcrumbs[] = ['label' => 'Tài khoản dự thi', 'url' => request()->routeIs('portal.show') ? route('portal.projects') : null];
+            if (request()->routeIs('portal.show') && isset($p)) $breadcrumbs[] = ['label' => $p->title, 'url' => null];
+        }
+    }
 @endphp
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{{ $seoDescription }}"><meta property="og:title" content="{{ $seoTitle }}"><meta property="og:description" content="{{ $seoDescription }}"><meta property="og:image" content="{{ $seoImage }}"><title>{{ $seoTitle }}</title>@vite(['resources/css/app.css','resources/js/app.js'])@stack('styles')</head><body id="top">
 <header class="store-header reference-header">
@@ -19,15 +52,30 @@
         <button class="menu-toggle" aria-label="Mở menu"><i class="fa-solid fa-bars"></i></button>
         <div class="nav-links">
             <a class="home-icon {{ request()->routeIs('home')?'active':'' }}" href="{{ route('home') }}" aria-label="Trang chủ"><i class="fa-solid fa-house"></i></a>
-            @if($menuEnabled('home'))<a class="{{ request()->routeIs('home')?'active':'' }}" href="{{ route('home') }}">{{ $menuLabel('home','Trang chủ') }}</a>@endif
-            <a class="{{ request()->routeIs('about')?'active':'' }}" href="{{ route('about') }}">Giới thiệu</a>
-            <a class="{{ request()->routeIs('honors')?'active':'' }}" href="{{ route('honors') }}">Vinh danh</a>
-            @if($menuEnabled('news'))<a class="{{ request()->routeIs('news.*')?'active':'' }}" href="{{ route('news.index') }}">{{ $menuLabel('news','Tin tức') }}</a>@endif
-            @if($menuEnabled('contact'))<a class="{{ request()->routeIs('contact')?'active':'' }}" href="{{ route('contact') }}">{{ $menuLabel('contact','Liên hệ') }}</a>@endif
-            <a href="{{ route('policy') }}">Chính sách</a><a href="{{ route('login') }}">Tài khoản</a>
+            @foreach($mainMenu->whereNull('parent_id') as $menuItem)
+                @php($children=$mainMenu->where('parent_id',$menuItem['id']))
+                <div class="main-menu-item {{ $children->isNotEmpty()?'has-children':'' }}">
+                    <a class="{{ $menuActive($menuItem)?'active':'' }}" href="{{ $menuUrl($menuItem) }}">{{ $menuItem['label'] }}@if($children->isNotEmpty())<i class="fa-solid fa-chevron-down"></i>@endif</a>
+                    @if($children->isNotEmpty())<div class="main-submenu">@foreach($children as $child)<a class="{{ $menuActive($child)?'active':'' }}" href="{{ $menuUrl($child) }}">{{ $child['label'] }}</a>@endforeach</div>@endif
+                </div>
+            @endforeach
         </div>
     </div></nav>
 </header>
+@if(count($breadcrumbs) > 1)
+<nav class="site-breadcrumb" aria-label="Đường dẫn điều hướng">
+    <div class="container">
+        @foreach($breadcrumbs as $breadcrumb)
+            @if(!$loop->first)<span aria-hidden="true">//</span>@endif
+            @if($breadcrumb['url'])
+                <a href="{{ $breadcrumb['url'] }}">{{ $breadcrumb['label'] }}</a>
+            @else
+                <span aria-current="page">{{ $breadcrumb['label'] }}</span>
+            @endif
+        @endforeach
+    </div>
+</nav>
+@endif
 <main>@yield('content')</main>
 <footer class="official-footer">
     <img class="official-footer-pattern" src="{{ asset('images/brand/header-pattern.png') }}" alt="" aria-hidden="true">

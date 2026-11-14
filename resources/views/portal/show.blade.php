@@ -1,0 +1,19 @@
+@extends('layouts.app')
+@section('title',$p->title)
+@section('content')
+<section class="portal-page"><div class="container">
+<a class="portal-back" href="{{ route('portal.projects') }}"><i class="fa-solid fa-arrow-left"></i> Danh sách dự án</a>
+<div class="portal-detail">
+ <div class="portal-project-head"><div><small>{{ $competition->name }} · {{ $p->code }}</small><h1>{{ $p->title }}</h1></div><span>{{ $p->status==='submitted'?'Đã nộp':$p->status }}</span></div>
+ @if(filled($p->data['team_image']??null))<img class="portal-team-image" src="/storage/{{ ltrim($p->data['team_image'],'/') }}" alt="Hình ảnh đội thi">@endif
+ <div class="portal-info-grid">
+  <section><h3>Người đại diện nộp bài</h3><dl><div><dt>Họ và tên</dt><dd>{{ $p->data['officer']['name']??'—' }}</dd></div><div><dt>Chức vụ</dt><dd>{{ $p->data['officer']['position']??'—' }}</dd></div><div><dt>Đơn vị</dt><dd>{{ $p->data['officer']['unit']??'—' }}</dd></div><div><dt>Điện thoại</dt><dd>{{ $p->data['officer']['phone']??'—' }}</dd></div><div><dt>Email</dt><dd>{{ $p->data['officer']['email']??'—' }}</dd></div></dl></section>
+  <section><h3>Trưởng nhóm dự thi</h3><dl><div><dt>Họ và tên</dt><dd>{{ $p->data['leader']['name']??'—' }}</dd></div><div><dt>Trường học</dt><dd>{{ $p->data['leader']['school']??'—' }}</dd></div><div><dt>Lớp</dt><dd>{{ $p->data['leader']['class']??'—' }}</dd></div><div><dt>Điện thoại</dt><dd>{{ $p->data['leader']['phone']??'—' }}</dd></div><div><dt>Email</dt><dd>{{ $p->data['leader']['email']??'—' }}</dd></div></dl></section>
+ </div>
+ <h3>Thành viên đội thi</h3><div class="portal-member-table"><table><thead><tr><th>STT</th><th>Họ và tên</th><th>SĐT</th><th>Email</th><th>Lớp/Năm học</th></tr></thead><tbody>@foreach($members as $member)<tr><td>{{ $loop->iteration }}</td><td>{{ $member->name }} @if($member->role==='leader')<small>Trưởng nhóm</small>@endif</td><td>{{ $member->phone?:'—' }}</td><td>{{ $member->email?:'—' }}</td><td>{{ $member->data['class']??'—' }}</td></tr>@endforeach</tbody></table></div>
+ <div class="portal-project-meta"><div><span>Lĩnh vực</span><b>{{ $category?->name??'—' }}</b></div><div><span>Đối tượng</span><b>{{ $audience?->name??'—' }}</b></div><div><span>Ngày nộp</span><b>{{ date('d/m/Y H:i',strtotime($p->submitted_at)) }}</b></div></div>
+ @if(!empty($p->data['project_images']))<h3>Hình ảnh dự án</h3><div class="portal-project-gallery">@foreach($p->data['project_images'] as $image)<a href="/storage/{{ ltrim($image,'/') }}" target="_blank"><img src="/storage/{{ ltrim($image,'/') }}" alt="Hình ảnh dự án"></a>@endforeach</div>@endif
+ <h3>Ý tưởng dự án</h3><p>{!! nl2br(e($p->data['idea']??'')) !!}</p><h3>Mô tả dự án</h3><p>{!! nl2br(e($p->data['description']??'')) !!}</p>
+ <h3>Tài liệu đã nộp</h3><div class="portal-docs">@forelse($docs as $doc)@php($fileUrl='/storage/'.ltrim($doc->path,'/'))@if(str_starts_with((string)$doc->mime_type,'image/'))<figure class="portal-doc image"><a href="{{ $fileUrl }}" target="_blank"><img src="{{ $fileUrl }}" alt="{{ $doc->name }}"></a><figcaption><span>{{ $doc->name }}</span><small>{{ number_format($doc->size/1024,1) }} KB</small></figcaption></figure>@elseif(str_starts_with((string)$doc->mime_type,'video/'))<figure class="portal-doc video"><video controls preload="metadata"><source src="{{ $fileUrl }}" type="{{ $doc->mime_type }}">Trình duyệt không hỗ trợ video này.</video><figcaption><span>{{ $doc->name }}</span><small>{{ number_format($doc->size/1024/1024,1) }} MB</small></figcaption></figure>@else<a class="portal-doc-file" href="{{ $fileUrl }}" target="_blank"><i class="fa-regular fa-file-lines"></i><span>{{ $doc->name }}</span><small>{{ number_format($doc->size/1024,1) }} KB</small><i class="fa-solid fa-arrow-up-right-from-square"></i></a>@endif @empty<p>Không có tài liệu.</p>@endforelse</div>
+</div></div></section>
+@endsection

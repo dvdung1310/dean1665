@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Models\{Media,Setting};
+use App\Models\{Competition,Media,Setting};
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\{Schema,View};
 
@@ -42,5 +42,10 @@ class AppServiceProvider extends ServiceProvider
             }
         } catch(\Throwable) {}
         View::share('siteSettings',$settings);
+        View::composer('layouts.admin', function ($view): void {
+            $competitions = collect();
+            try { if (Schema::hasTable('competitions')) $competitions = Competition::orderByDesc('is_active')->latest()->get(['id','name','is_active']); } catch (\Throwable) {}
+            $view->with('adminCompetitions', $competitions);
+        });
     }
 }

@@ -16,7 +16,20 @@
             </div>
         </section>
 
-        @if(auth()->user()->hasPermission('contacts.manage'))<a class="admin-nav-link {{ request()->routeIs('admin.contact-messages.*') ? 'active' : '' }}" href="{{ route('admin.contact-messages.index') }}"><i class="fa-regular fa-envelope"></i><span>Liên hệ khách hàng</span></a>@endif
+        @if(auth()->user()->hasPermission('submissions.rounds.manage'))
+        <a class="admin-nav-link {{ request()->routeIs('admin.competitions.index','admin.competitions.create') ? 'active' : '' }}" href="{{ route('admin.competitions.index') }}"><i class="fa-solid fa-trophy"></i><span>Cuộc thi</span></a>
+        @foreach($adminCompetitions as $sidebarCompetition)
+        @php($competitionMenuOpen = request()->routeIs('admin.competitions.*') && request()->route('competition')?->is($sidebarCompetition))
+        <section class="admin-nav-group competition-nav-group {{ $competitionMenuOpen ? 'open' : '' }}">
+            <button class="admin-nav-toggle" type="button" aria-expanded="{{ $competitionMenuOpen ? 'true' : 'false' }}"><i class="fa-solid fa-award"></i><span>{{ Str::limit($sidebarCompetition->name,26) }}</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button>
+            <div class="admin-submenu">
+                <a class="{{ $competitionMenuOpen ? 'active' : '' }}" href="{{ route('admin.competitions.show',$sidebarCompetition) }}">Tổng quan</a>
+            </div>
+        </section>
+        @endforeach
+        @endif
+
+        @if(auth()->user()->hasPermission('contacts.manage'))<a class="admin-nav-link {{ request()->routeIs('admin.contact-messages.*') ? 'active' : '' }}" href="{{ route('admin.contact-messages.index') }}"><i class="fa-regular fa-envelope"></i><span>Liên hệ</span></a>@endif
 
         @if(auth()->user()->hasPermission('accounts.manage') || auth()->user()->hasPermission('news.permissions.manage'))<section class="admin-nav-group {{ request()->routeIs('admin.users.*','admin.roles.*') ? 'open' : '' }}"><button class="admin-nav-toggle" type="button" aria-expanded="{{ request()->routeIs('admin.users.*','admin.roles.*') ? 'true' : 'false' }}"><i class="fa-solid fa-user-shield"></i><span>Tài khoản &amp; quyền</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button><div class="admin-submenu">@if(auth()->user()->hasPermission('accounts.manage'))<a class="{{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}">Tài khoản</a>@endif<a class="{{ request()->routeIs('admin.roles.*') ? 'active' : '' }}" href="{{ route('admin.roles.index') }}">Vai trò &amp; phân quyền</a></div></section>@endif
 

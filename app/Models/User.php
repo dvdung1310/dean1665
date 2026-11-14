@@ -76,6 +76,7 @@ class User extends Authenticatable
             'accounts.manage' => 'admin.users.index',
             'news.permissions.manage' => 'admin.roles.index',
             'honors.manage' => 'admin.banners.index',
+            'submissions.rounds.manage' => 'admin.competitions.index',
         ];
         foreach ($routes as $permission => $route) {
             if ($this->hasPermission($permission)) return $route;

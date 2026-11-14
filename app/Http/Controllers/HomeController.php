@@ -17,9 +17,7 @@ class HomeController extends Controller
     }
     public function about()
     {
-        return view('about', [
-            'banners' => Banner::with('image')->where('placement', 'about')->where('is_active', true)->orderBy('sort_order')->get(),
-        ]);
+        return view('about');
     }
     public function honors()
     {
@@ -86,6 +84,7 @@ class HomeController extends Controller
     public function post(Post $post)
     {
         abort_unless($post->status==='published' && $post->published_at?->isPast(),404);
+        $post->increment('views_count');
         $post->load(['featuredImage','author']);
         $related=Post::with('featuredImage')->published()->whereKeyNot($post->id)->latest('published_at')->take(3)->get();
         return view('news.show',compact('post','related'));

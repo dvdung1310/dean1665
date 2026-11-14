@@ -42,6 +42,7 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+        'submitter' => ['driver'=>'session','provider'=>'submitters'],
     ],
 
     /*
@@ -66,6 +67,7 @@ return [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
         ],
+        'submitters' => ['driver'=>'eloquent','model'=>App\Models\Submitter::class],
 
         // 'users' => [
         //     'driver' => 'database',

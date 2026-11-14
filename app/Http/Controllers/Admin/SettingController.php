@@ -13,7 +13,9 @@ class SettingController extends Controller
     public function edit()
     {
         $settings=Setting::all()->mapWithKeys(fn($item)=>[$item->key=>$item->readableValue()])->all();
-        return view('admin.settings.edit',['settings'=>$settings,'media'=>Media::latest()->get()]);
+        $menuItems=json_decode($settings['menu.items']??'',true);
+        if(!is_array($menuItems))$menuItems=$this->defaultMenuItems();
+        return view('admin.settings.edit',['settings'=>$settings,'media'=>Media::latest()->get(),'menuItems'=>$menuItems]);
     }
     public function update(Request $request)
     {
@@ -21,7 +23,7 @@ class SettingController extends Controller
             'site_name'=>'required|max:150','favicon_image_id'=>'nullable|exists:media,id','header_left_logo_image_id'=>'nullable|exists:media,id','header_right_logo_image_id'=>'nullable|exists:media,id','seo.*.title'=>'nullable|max:180','seo.*.description'=>'nullable|max:320','seo.*.image_id'=>'nullable|exists:media,id',
             'intro.title'=>'nullable|max:180','intro.content'=>'nullable|max:3000','intro.media_type'=>'nullable|in:image,video','intro.image_id'=>'nullable|exists:media,id','intro.video_url'=>'nullable|url|max:500','intro.button_text'=>'nullable|max:80','intro.button_url'=>'nullable|max:500',
             'smtp.host'=>'nullable|max:180','smtp.port'=>'nullable|integer|min:1|max:65535','smtp.username'=>'nullable|max:180','smtp.password'=>'nullable|max:500','smtp.encryption'=>'nullable|in:tls,ssl,none','smtp.from_address'=>'nullable|email|max:180','smtp.from_name'=>'nullable|max:180',
-            'menu.*.label'=>'nullable|max:80','menu.*.enabled'=>'nullable|boolean',
+            'menu_items'=>'nullable|array|max:50','menu_items.*.id'=>'required|string|max:80','menu_items.*.label'=>'required|string|max:80','menu_items.*.url'=>'nullable|string|max:500','menu_items.*.parent_id'=>'nullable|string|max:80','menu_items.*.enabled'=>'nullable|boolean',
         ]);
         Setting::put('general','site.name',$data['site_name']);
         Setting::put('general','site.favicon_image_id',$data['favicon_image_id']??null);
@@ -31,8 +33,26 @@ class SettingController extends Controller
         foreach(['home','news','contact'] as $page){foreach(['title','description','image_id'] as $field)Setting::put('seo',"seo.$page.$field",data_get($data,"seo.$page.$field"));}
         foreach(['host','port','username','encryption','from_address','from_name'] as $field)Setting::put('smtp',"smtp.$field",data_get($data,"smtp.$field"));
         if (filled(data_get($data, 'smtp.password'))) Setting::put('smtp','smtp.password',data_get($data,'smtp.password'),true);
-        foreach(['home','news','contact'] as $item){Setting::put('menu',"menu.$item.label",data_get($data,"menu.$item.label"));Setting::put('menu',"menu.$item.enabled",$request->boolean("menu.$item.enabled"));}
+        $menuItems=collect($data['menu_items']??[])->values()->map(function($item,$index){
+            return ['id'=>$item['id'],'label'=>trim($item['label']),'url'=>trim($item['url']??''),'parent_id'=>$item['parent_id']?:null,'enabled'=>(bool)($item['enabled']??false),'order'=>$index];
+        });
+        $ids=$menuItems->pluck('id');
+        $menuItems=$menuItems->map(function($item)use($ids){if($item['parent_id']===$item['id']||!$ids->contains($item['parent_id']))$item['parent_id']=null;return $item;})->all();
+        Setting::put('menu','menu.items',json_encode($menuItems,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
         return back()->with('success','Đã lưu cấu hình website.');
+    }
+
+    private function defaultMenuItems(): array
+    {
+        return [
+            ['id'=>'home','label'=>'Trang chủ','url'=>'/','parent_id'=>null,'enabled'=>true,'order'=>0],
+            ['id'=>'about','label'=>'Giới thiệu','url'=>'/gioi-thieu','parent_id'=>null,'enabled'=>true,'order'=>1],
+            ['id'=>'news','label'=>'Tin tức','url'=>'/tin-tuc-su-kien','parent_id'=>null,'enabled'=>true,'order'=>2],
+            ['id'=>'contact','label'=>'Liên hệ','url'=>'/lien-he','parent_id'=>null,'enabled'=>true,'order'=>3],
+            ['id'=>'submissions','label'=>'Nộp bài','url'=>'/nop-bai','parent_id'=>null,'enabled'=>true,'order'=>4],
+            ['id'=>'policy','label'=>'Chính sách','url'=>'/chinh-sach','parent_id'=>null,'enabled'=>true,'order'=>5],
+            ['id'=>'account','label'=>'Tài khoản','url'=>'/tai-khoan','parent_id'=>null,'enabled'=>true,'order'=>6],
+        ];
     }
     public function testMail(Request $request)
     {
