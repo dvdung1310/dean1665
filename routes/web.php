@@ -18,6 +18,7 @@ Route::post('/lien-he', [ContactController::class, 'store'])->middleware('thrott
 Route::get('/tai-khoan', fn () => auth('submitter')->check() ? redirect()->route('portal.projects') : redirect()->route('portal.login'))->name('account');
 Route::get('/nop-bai',[SubmissionController::class,'index'])->name('submissions.index');
 Route::post('/nop-bai/tai-file',[\App\Http\Controllers\TemporaryUploadController::class,'chunk'])->name('submissions.upload');
+Route::post('/nop-bai/kiem-tra-can-bo',[SubmissionController::class,'checkOfficer'])->middleware('throttle:30,1')->name('submissions.check-officer');
 Route::get('/nop-bai/{competition:slug}',[SubmissionController::class,'create'])->name('submissions.create');
 Route::post('/nop-bai/{competition:slug}',[SubmissionController::class,'store'])->middleware('throttle:5,1')->name('submissions.store');
 Route::middleware('guest:submitter')->group(function(){Route::get('/tai-khoan-du-thi/dang-nhap',[SubmitterPortalController::class,'login'])->name('portal.login');Route::post('/tai-khoan-du-thi/dang-nhap',[SubmitterPortalController::class,'authenticate']);});

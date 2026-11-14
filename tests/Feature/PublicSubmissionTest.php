@@ -4,6 +4,14 @@ use App\Models\{Competition,CompetitionAudience,CompetitionCategory,Submitter};u
 class PublicSubmissionTest extends TestCase
 {
  use RefreshDatabase;
+ public function test_officer_check_accepts_an_existing_email_with_the_same_phone():void{
+  Submitter::create(['name'=>'Cán bộ A','email'=>'officer@example.com','phone'=>'0912345678','password'=>'0912345678']);
+  $this->postJson(route('submissions.check-officer'),['email'=>'OFFICER@example.com','phone'=>'0912345678'])->assertOk()->assertJson(['valid'=>true,'existing'=>true]);
+ }
+ public function test_officer_check_rejects_an_existing_email_with_a_different_phone():void{
+  Submitter::create(['name'=>'Cán bộ A','email'=>'officer@example.com','phone'=>'0912345678','password'=>'0912345678']);
+  $this->postJson(route('submissions.check-officer'),['email'=>'officer@example.com','phone'=>'0999999999'])->assertStatus(422)->assertJson(['valid'=>false,'field'=>'officer_phone']);
+ }
  public function test_representative_can_submit_and_login_to_view_project():void{
   Storage::fake('public');Storage::fake('local');$c=Competition::create(['name'=>'Cuộc thi 2027','slug'=>'cuoc-thi-2027','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addDay(),'is_active'=>true]);app(CompetitionTableManager::class)->provision($c);$cat=$c->categories()->create(['name'=>'Công nghệ']);$aud=$c->audiences()->create(['name'=>'Sinh viên']);
   $team=$this->uploadToken('team_image',UploadedFile::fake()->image('team.jpg'));$projectImage=$this->uploadToken('project_image',UploadedFile::fake()->image('project.jpg'));$document=$this->uploadToken('document',UploadedFile::fake()->create('hoso.pdf',100,'application/pdf'));
