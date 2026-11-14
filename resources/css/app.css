@@ -11793,7 +11793,13 @@ textarea:focus {
 .submission-page .upload-item>[data-upload-status]{color:#667085}
 .submission-page .upload-item.success{border-color:#a7dfc2!important}.submission-page .upload-item.success [data-upload-status]{color:#147146;font-weight:700}
 .submission-page .upload-item.error{border-color:#f3abab!important}.submission-page .upload-item.error [data-upload-status]{color:#b42318;font-weight:700}
+.submission-page .chunk-upload[data-kind="document"] .upload-queue{grid-template-columns:repeat(2,minmax(0,1fr))}
+.submission-page .chunk-upload[data-kind="document"] .upload-item{grid-template-columns:58px minmax(0,1fr) 46px}
+.submission-page .chunk-upload[data-kind="document"] .upload-progress{grid-column:1/-1;grid-row:2}
+.submission-page .chunk-upload[data-kind="document"] .upload-item>[data-percent]{grid-column:3;grid-row:1}
+.submission-page .chunk-upload[data-kind="document"] .upload-item>[data-upload-status]{grid-column:1/-1}
 @media(max-width:700px){.submission-page .chunk-upload>div:first-of-type{align-items:stretch;flex-direction:column}.submission-page .upload-item{grid-template-columns:58px 1fr 48px}.submission-page .upload-progress{grid-column:1/-1;grid-row:2}.submission-page .upload-item>[data-upload-status]{grid-column:1/-1}.submission-page .upload-item>[data-percent]{grid-column:3;grid-row:1}}
+@media(max-width:700px){.submission-page .chunk-upload[data-kind="document"] .upload-queue{grid-template-columns:1fr}}
 
 /* Submission page accessibility: no readable text below 12px. */
 .submission-page{font-size:12px!important}.submission-page .submission-container>header>span,.submission-page .submission-container>header>p,.submission-page .submission-stepper button,.submission-page .submission-stepper button span,.submission-page .step-help,.submission-page fieldset,.submission-page fieldset h3,.submission-page label,.submission-page input,.submission-page select,.submission-page textarea,.submission-page button,.submission-page .add-member,.submission-page .submission-confirm p,.submission-page .submission-review article b,.submission-page .submission-review article p,.submission-page .submission-review article small,.submission-page .review-documents small,.submission-page .selected-files>span,.submission-page .selected-files>span small,.submission-page .submission-error{font-size:12px!important}.submission-page .submission-stepper button b{font-size:14px!important}.submission-page .submission-container legend{font-size:16px!important}.submission-page .submission-container>header h1{font-size:28px!important}.submission-page .submission-deadline{font-size:14px!important}
