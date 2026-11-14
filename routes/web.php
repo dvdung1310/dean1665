@@ -6,6 +6,8 @@ use App\Http\Controllers\Admin\{DashboardController, MediaController, PostContro
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/gioi-thieu', [HomeController::class, 'about'])->name('about');
+Route::get('/vinh-danh', [HomeController::class, 'honors'])->name('honors');
+Route::get('/vinh-danh/nam-{year}/{type}', [HomeController::class, 'honorDetail'])->name('honors.detail');
 Route::view('/chinh-sach', 'policy')->name('policy');
 Route::get('/tin-tuc-su-kien', [HomeController::class,'news'])->name('news.index');
 Route::get('/tin-tuc-su-kien/{post:slug}', [HomeController::class,'post'])->name('news.show');
@@ -18,6 +20,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(func
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::resource('banners', \App\Http\Controllers\Admin\BannerController::class)->except('show')->middleware('permission:honors.manage');
+    Route::resource('honors', \App\Http\Controllers\Admin\HonorController::class)->except('show')->middleware('permission:honors.manage');
+    Route::get('honors/{honor}/individuals', [\App\Http\Controllers\Admin\HonorIndividualController::class, 'index'])->name('honors.individuals.index')->middleware('permission:honors.manage');
+    Route::get('honors/{honor}/individuals/create', [\App\Http\Controllers\Admin\HonorIndividualController::class, 'create'])->name('honors.individuals.create')->middleware('permission:honors.manage');
+    Route::post('honors/{honor}/individuals', [\App\Http\Controllers\Admin\HonorIndividualController::class, 'store'])->name('honors.individuals.store')->middleware('permission:honors.manage');
+    Route::get('honors/{honor}/individuals/{individual}/edit', [\App\Http\Controllers\Admin\HonorIndividualController::class, 'edit'])->name('honors.individuals.edit')->middleware('permission:honors.manage');
+    Route::put('honors/{honor}/individuals/{individual}', [\App\Http\Controllers\Admin\HonorIndividualController::class, 'update'])->name('honors.individuals.update')->middleware('permission:honors.manage');
+    Route::delete('honors/{honor}/individuals/{individual}', [\App\Http\Controllers\Admin\HonorIndividualController::class, 'destroy'])->name('honors.individuals.destroy')->middleware('permission:honors.manage');
+    Route::post('honor-types', [\App\Http\Controllers\Admin\HonorTypeController::class, 'store'])->name('honor-types.store')->middleware('permission:honors.manage');
+    Route::resource('business-categories', \App\Http\Controllers\Admin\BusinessCategoryController::class)->except('show')->middleware('permission:honors.manage');
     Route::get('posts', [PostController::class, 'index'])->middleware('permission:news.view')->name('posts.index');
     Route::get('posts/create', [PostController::class, 'create'])->middleware('permission:news.create')->name('posts.create');
     Route::post('posts', [PostController::class, 'store'])->middleware('permission:news.create')->name('posts.store');

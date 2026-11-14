@@ -27,6 +27,9 @@ class Media extends Model
 
     public function getUrlAttribute(): string
     {
+        if ($this->disk === 'uploads') {
+            return asset('uploads/'.$this->path);
+        }
         return $this->disk === 'public' ? asset('storage/'.$this->path) : asset($this->path);
     }
 }

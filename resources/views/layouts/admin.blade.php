@@ -7,10 +7,11 @@
     <nav class="admin-nav">
         @if(auth()->user()->hasPermission('dashboard.view'))<a class="admin-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><i class="fa-solid fa-table-cells-large"></i><span>Tổng quan</span></a>@endif
 
-        <section class="admin-nav-group {{ request()->routeIs('admin.banners.*','admin.posts.*') ? 'open' : '' }}">
-            <button class="admin-nav-toggle" type="button" aria-expanded="{{ request()->routeIs('admin.banners.*','admin.posts.*') ? 'true' : 'false' }}"><i class="fa-regular fa-clipboard"></i><span>Nội dung website</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button>
+        <section class="admin-nav-group {{ request()->routeIs('admin.banners.*','admin.honors.*','admin.posts.*') ? 'open' : '' }}">
+            <button class="admin-nav-toggle" type="button" aria-expanded="{{ request()->routeIs('admin.banners.*','admin.honors.*','admin.posts.*') ? 'true' : 'false' }}"><i class="fa-regular fa-clipboard"></i><span>Nội dung website</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button>
             <div class="admin-submenu">
                 @if(auth()->user()->hasPermission('honors.manage'))<a class="{{ request()->routeIs('admin.banners.*') ? 'active' : '' }}" href="{{ route('admin.banners.index') }}">Banner</a>@endif
+                @if(auth()->user()->hasPermission('honors.manage'))<a class="{{ request()->routeIs('admin.honors.*') ? 'active' : '' }}" href="{{ route('admin.honors.index') }}">Vinh danh</a>@endif
                 @if(auth()->user()->hasPermission('news.view'))<a class="{{ request()->routeIs('admin.posts.*') ? 'active' : '' }}" href="{{ route('admin.posts.index') }}">Tin tức &amp; Sự kiện</a>@endif
             </div>
         </section>

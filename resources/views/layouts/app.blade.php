@@ -8,7 +8,7 @@
     $menuEnabled = fn ($key) => ($siteSettings["menu.$key.enabled"] ?? '1') === '1';
     $menuLabel = fn ($key, $default) => filled($siteSettings["menu.$key.label"] ?? null) ? $siteSettings["menu.$key.label"] : $default;
 @endphp
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{{ $seoDescription }}"><meta property="og:title" content="{{ $seoTitle }}"><meta property="og:description" content="{{ $seoDescription }}"><meta property="og:image" content="{{ $seoImage }}"><title>{{ $seoTitle }}</title>@vite(['resources/css/app.css','resources/js/app.js'])</head><body id="top">
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{{ $seoDescription }}"><meta property="og:title" content="{{ $seoTitle }}"><meta property="og:description" content="{{ $seoDescription }}"><meta property="og:image" content="{{ $seoImage }}"><title>{{ $seoTitle }}</title>@vite(['resources/css/app.css','resources/js/app.js'])@stack('styles')</head><body id="top">
 <header class="store-header reference-header">
     <img class="header-pattern" src="{{ asset('images/brand/header-pattern.png') }}" alt="" aria-hidden="true">
     <div class="header-brand-row container">
@@ -21,6 +21,7 @@
             <a class="home-icon {{ request()->routeIs('home')?'active':'' }}" href="{{ route('home') }}" aria-label="Trang chủ"><i class="fa-solid fa-house"></i></a>
             @if($menuEnabled('home'))<a class="{{ request()->routeIs('home')?'active':'' }}" href="{{ route('home') }}">{{ $menuLabel('home','Trang chủ') }}</a>@endif
             <a class="{{ request()->routeIs('about')?'active':'' }}" href="{{ route('about') }}">Giới thiệu</a>
+            <a class="{{ request()->routeIs('honors')?'active':'' }}" href="{{ route('honors') }}">Vinh danh</a>
             @if($menuEnabled('news'))<a class="{{ request()->routeIs('news.*')?'active':'' }}" href="{{ route('news.index') }}">{{ $menuLabel('news','Tin tức') }}</a>@endif
             @if($menuEnabled('contact'))<a class="{{ request()->routeIs('contact')?'active':'' }}" href="{{ route('contact') }}">{{ $menuLabel('contact','Liên hệ') }}</a>@endif
             <a href="{{ route('policy') }}">Chính sách</a><a href="{{ route('login') }}">Tài khoản</a>
