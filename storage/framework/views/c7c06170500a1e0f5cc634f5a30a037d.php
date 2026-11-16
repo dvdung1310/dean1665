@@ -12,7 +12,7 @@
         <a href="<?php echo e(route('admin.honors.index')); ?>" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: #6c757d; color: white; border-radius: 6px; font-weight: 600; text-decoration: none; white-space: nowrap;">
             <i class="fa-solid fa-arrow-left"></i> Quay lại
         </a>
-        <a href="<?php echo e(route('admin.honors.individuals.create', $honor)); ?>" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: linear-gradient(135deg,#2366d8,#347cf0); color: white; border-radius: 6px; font-weight: 600; text-decoration: none; white-space: nowrap;">
+        <a href="<?php echo e(route('admin.honors.individuals.create', $honor)); ?>" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: linear-gradient(135deg,#0b3d91, #0b3d91); color: white; border-radius: 6px; font-weight: 600; text-decoration: none; white-space: nowrap;">
             <i class="fa-solid fa-plus"></i> Thêm người
         </a>
     </div>

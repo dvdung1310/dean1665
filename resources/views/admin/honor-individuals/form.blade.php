@@ -17,71 +17,81 @@
     @csrf
     @if($individual->exists) @method('put') @endif
 
-    <section class="panel">
-        <h2>Thông tin cơ bản</h2>
-        <div class="form-grid">
-            <label class="field span-2 @error('name') error @enderror">
-                Họ tên <span class="required">*</span>
-                <input type="text" name="name" value="{{ old('name', $individual->name) }}" maxlength="255" required>
-                @error('name')<span class="error-msg">{{ $message }}</span>@enderror
-            </label>
+    <div style="display: grid; grid-template-columns: 1fr 320px; gap: 20px; align-items: start;">
 
-            <label class="field span-2 @error('position') error @enderror">
-                Tiêu đề phụ
-                <input type="text" name="position" value="{{ old('position', $individual->position) }}" maxlength="255" placeholder="Ví dụ: Giám đốc, Trưởng phòng...">
-                @error('position')<span class="error-msg">{{ $message }}</span>@enderror
-            </label>
+        {{-- Cột trái --}}
+        <div>
+            <section class="panel">
+                <h2>Thông tin cơ bản</h2>
+                <div class="form-grid">
+                    <label class="field span-2 @error('name') error @enderror">
+                        Họ tên <span class="required">*</span>
+                        <input type="text" name="name" value="{{ old('name', $individual->name) }}" maxlength="255" required>
+                        @error('name')<span class="error-msg">{{ $message }}</span>@enderror
+                    </label>
 
-            <label class="field span-2 @error('detail') error @enderror">
-                Chi tiết / Thành tích
-            </label>
-            <div class="span-2">
-                <textarea id="post-content" name="detail" data-upload-url="{{ route('admin.media.upload') }}">{{ old('detail', $individual->detail) }}</textarea>
+                    <label class="field span-2 @error('position') error @enderror">
+                        Tiêu đề phụ
+                        <input type="text" name="position" value="{{ old('position', $individual->position) }}" maxlength="255" placeholder="Ví dụ: Giám đốc, Trưởng phòng...">
+                        @error('position')<span class="error-msg">{{ $message }}</span>@enderror
+                    </label>
+
+                    <label class="field span-2 @error('detail') error @enderror">
+                        Chi tiết / Thành tích
+                    </label>
+                    <div class="span-2">
+                        <textarea id="post-content" name="detail" data-upload-url="{{ route('admin.media.upload') }}">{{ old('detail', $individual->detail) }}</textarea>
+                    </div>
+                    @error('detail')<span class="error-msg span-2">{{ $message }}</span>@enderror
+                </div>
+            </section>
+        </div>
+
+        {{-- Cột phải --}}
+        <div>
+            <section class="panel">
+                <h2>Ảnh đại diện</h2>
+                <input id="featured-image-id" type="hidden" name="image_id" value="{{ old('image_id', $individual->image_id) }}">
+                <div id="featured-preview" class="featured-preview {{ $individual->image ? 'has-image' : '' }}" style="height: 200px; max-width: 200px; border-radius: 50%; margin: 0 auto 12px;">
+                    @if($individual->image)
+                    <img src="{{ $individual->image->url }}" alt="{{ $individual->name }}" style="border-radius: 50%;">
+                    @else
+                    <i class="fa-solid fa-user" style="font-size: 48px;"></i>
+                    <span>Chọn ảnh</span>
+                    @endif
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="media-modal-open">
+                        {{ $individual->image ? 'Thay đổi ảnh' : 'Chọn ảnh' }}
+                    </button>
+                    <button type="button" id="remove-featured" {{ $individual->image ? '' : 'hidden' }} style="background: #dc3545; color: white; border: 0; padding: 10px 16px; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                        <i class="fa-solid fa-trash"></i> Xóa ảnh
+                    </button>
+                </div>
+                @error('image_id')<span class="error-msg" style="display: block; margin-top: 8px;">{{ $message }}</span>@enderror
+            </section>
+
+            <section class="panel">
+                <h2>Hiển thị</h2>
+                <label class="field @error('sort_order') error @enderror" style="margin-bottom: 16px;">
+                    Thứ tự sắp xếp
+                    <input type="number" name="sort_order" value="{{ old('sort_order', $individual->sort_order ?? 0) }}" min="0" style="width: 100%;">
+                    <small style="display: block; margin-top: 4px; color: #666; font-size: 11px;">Số nhỏ hơn sẽ hiển thị trước</small>
+                    @error('sort_order')<span class="error-msg">{{ $message }}</span>@enderror
+                </label>
+
+                <label class="field checkbox-field" style="display: flex; align-items: center; gap: 12px; padding: 12px; background: #f8f9fa; border-radius: 6px; cursor: pointer;">
+                    <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $individual->is_active ?? true)) style="width: 20px; height: 20px; cursor: pointer;">
+                    <span style="font-weight: 600; font-size: 14px;">Hiển thị trên trang web</span>
+                </label>
+            </section>
+
+            <div class="form-actions" style="padding: 0;">
+                <button type="submit" class="btn"><i class="fa-solid fa-check"></i> {{ $individual->exists ? 'Cập nhật' : 'Tạo mới' }}</button>
+                <a href="{{ route('admin.honors.individuals.index', $honor) }}" class="btn secondary">Hủy</a>
             </div>
-            @error('detail')<span class="error-msg span-2">{{ $message }}</span>@enderror
         </div>
-    </section>
 
-    <section class="panel">
-        <h2>Ảnh đại diện</h2>
-        <input id="featured-image-id" type="hidden" name="image_id" value="{{ old('image_id', $individual->image_id) }}">
-        <div id="featured-preview" class="featured-preview {{ $individual->image ? 'has-image' : '' }}" style="height: 200px; max-width: 200px; border-radius: 50%;">
-            @if($individual->image)
-            <img src="{{ $individual->image->url }}" alt="{{ $individual->name }}" style="border-radius: 50%;">
-            @else
-            <i class="fa-solid fa-user" style="font-size: 48px;"></i>
-            <span>Chọn ảnh</span>
-            @endif
-        </div>
-        <button type="button" class="media-modal-open">
-            {{ $individual->image ? 'Thay đổi ảnh' : 'Chọn ảnh' }}
-        </button>
-        <button type="button" id="remove-featured" {{ $individual->image ? '' : 'hidden' }} style="margin-left: 8px; background: #dc3545; color: white; border: 0; padding: 10px 16px; border-radius: 4px; cursor: pointer; font-size: 12px;">
-            <i class="fa-solid fa-trash"></i> Xóa ảnh
-        </button>
-        @error('image_id')<span class="error-msg" style="display: block; margin-top: 8px;">{{ $message }}</span>@enderror
-    </section>
-
-    <section class="panel">
-        <h2>Hiển thị</h2>
-        <div class="form-grid" style="display: grid; grid-template-columns: 200px 1fr; gap: 20px; align-items: start;">
-            <label class="field @error('sort_order') error @enderror">
-                Thứ tự sắp xếp
-                <input type="number" name="sort_order" value="{{ old('sort_order', $individual->sort_order ?? 0) }}" min="0" style="width: 100%;">
-                <small style="display: block; margin-top: 4px; color: #666; font-size: 11px;">Số nhỏ hơn sẽ hiển thị trước</small>
-                @error('sort_order')<span class="error-msg">{{ $message }}</span>@enderror
-            </label>
-
-            <label class="field checkbox-field" style="display: flex; align-items: center; gap: 12px; padding: 12px; background: #f8f9fa; border-radius: 6px; cursor: pointer;">
-                <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $individual->is_active ?? true)) style="width: 20px; height: 20px; cursor: pointer;">
-                <span style="font-weight: 600; font-size: 14px;">Hiển thị trên trang web</span>
-            </label>
-        </div>
-    </section>
-
-    <div class="form-actions">
-        <button type="submit" class="btn"><i class="fa-solid fa-check"></i> {{ $individual->exists ? 'Cập nhật' : 'Tạo mới' }}</button>
-        <a href="{{ route('admin.honors.individuals.index', $honor) }}" class="btn secondary">Hủy</a>
     </div>
 </form>
 

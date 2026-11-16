@@ -5,7 +5,7 @@
         <h1 style="margin: 0 0 8px 0; font-size: 28px;">Quản lý Vinh danh</h1>
         <p style="margin: 0; color: #666; font-size: 14px;">Danh sách cá nhân, tập thể, dự án được vinh danh</p>
     </div>
-    <a href="<?php echo e(route('admin.honors.create')); ?>" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: linear-gradient(135deg,#2366d8,#347cf0); color: white; border-radius: 6px; font-weight: 600; text-decoration: none; white-space: nowrap;">
+    <a href="<?php echo e(route('admin.honors.create')); ?>" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: linear-gradient(135deg,#0b3d91, #0b3d91); color: white; border-radius: 6px; font-weight: 600; text-decoration: none; white-space: nowrap;">
         <i class="fa-solid fa-plus"></i> Thêm mới
     </a>
 </div>

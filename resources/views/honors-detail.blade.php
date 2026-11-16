@@ -81,7 +81,7 @@
         </div>
 
         <div style="text-align: center; margin-top: 40px;">
-            <a href="{{ route('honors') }}" class="honor-btn" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: linear-gradient(135deg,#2366d8,#347cf0); color: white; border-radius: 6px; font-weight: 600; text-decoration: none;">
+            <a href="{{ route('honors') }}" class="honor-btn" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: linear-gradient(135deg,#0b3d91, #0b3d91); color: white; border-radius: 6px; font-weight: 600; text-decoration: none;">
                 <i class="fa-solid fa-arrow-left"></i> Quay lại trang Vinh danh
             </a>
         </div>
@@ -130,7 +130,7 @@ function openIndividualModal(id) {
     let imageHtml = '';
     if (individual.image_url) {
         imageHtml = `<div style="flex-shrink: 0; border-radius: 12px; overflow: hidden; border: 4px solid #f0f0f0;">
-            <img src="${individual.image_url}" alt="${escapeHtml(individual.name)}" style="display: block; max-width: 380px; height: auto;">
+            <img src="${individual.image_url}" alt="${escapeHtml(individual.name)}" style="display: block; height: auto;">
         </div>`;
     } else {
         imageHtml = `<div style="width: 380px; height: 380px; border-radius: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">

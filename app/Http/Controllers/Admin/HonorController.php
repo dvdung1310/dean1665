@@ -10,14 +10,23 @@ use Illuminate\Http\Request;
 
 class HonorController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $filters = $request->only(['type', 'year', 'q']);
+
         $honors = Honor::with(['image', 'honorType'])
+            ->when($filters['type'] ?? null, fn($q, $v) => $q->where('honor_type_id', $v))
+            ->when($filters['year'] ?? null, fn($q, $v) => $q->where('year', $v))
+            ->when($filters['q'] ?? null, fn($q, $v) => $q->where('title', 'like', "%{$v}%"))
             ->orderBy('year', 'desc')
             ->orderBy('sort_order')
-            ->paginate(20);
-        
-        return view('admin.honors.index', compact('honors'));
+            ->paginate(20)
+            ->withQueryString();
+
+        $honorTypes = HonorType::active()->orderBy('sort_order')->get();
+        $years = Honor::distinct()->orderByDesc('year')->pluck('year');
+
+        return view('admin.honors.index', compact('honors', 'honorTypes', 'years', 'filters'));
     }
 
     public function create()
