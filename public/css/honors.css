@@ -387,21 +387,9 @@
         font-size: 14px;
     }
 }
-
-
-/* Clickable card */
-.honor-card-box a {
-}
-
-.honor-card-inner {
-}
-
 .honor-btn {
     cursor: pointer;
 }
-
-
-
 /* Individual cards */
 .honor-individual-card:hover h3 {
     color: #ff6f00 !important;
@@ -463,21 +451,18 @@
         font-size: 14px !important;
     }
 }
-
 /* Modal responsive - layout dọc trên mobile */
 @media (max-width: 768px) {
     .individual-modal-content {
         padding: 20px !important;
         width: 95% !important;
     }
-    
     #modal-content > div {
         flex-direction: column !important;
         gap: 20px !important;
         align-items: center !important;
         text-align: center !important;
     }
-    
     #modal-content > div > div:first-child {
       
         flex-shrink: 0 !important;

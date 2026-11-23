@@ -17,6 +17,8 @@
             </div>
         </section>
 
+        @if(auth()->user()->hasPermission('honors.manage'))<a class="admin-nav-link {{ request()->routeIs('admin.gallery-categories.*') ? 'active' : '' }}" href="{{ route('admin.gallery-categories.index') }}"><i class="fa-regular fa-images"></i><span>Danh mục ảnh</span></a>@endif
+
         @if(auth()->user()->hasPermission('contacts.manage'))<a class="admin-nav-link {{ request()->routeIs('admin.contact-messages.*') ? 'active' : '' }}" href="{{ route('admin.contact-messages.index') }}"><i class="fa-regular fa-envelope"></i><span>Liên hệ khách hàng</span></a>@endif
 
         @if(auth()->user()->hasPermission('accounts.manage') || auth()->user()->hasPermission('news.permissions.manage'))<section class="admin-nav-group {{ request()->routeIs('admin.users.*','admin.roles.*') ? 'open' : '' }}"><button class="admin-nav-toggle" type="button" aria-expanded="{{ request()->routeIs('admin.users.*','admin.roles.*') ? 'true' : 'false' }}"><i class="fa-solid fa-user-shield"></i><span>Tài khoản &amp; quyền</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button><div class="admin-submenu">@if(auth()->user()->hasPermission('accounts.manage'))<a class="{{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}">Tài khoản</a>@endif<a class="{{ request()->routeIs('admin.roles.*') ? 'active' : '' }}" href="{{ route('admin.roles.index') }}">Vai trò &amp; phân quyền</a></div></section>@endif

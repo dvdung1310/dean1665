@@ -23,6 +23,7 @@
             <a class="{{ request()->routeIs('about')?'active':'' }}" href="{{ route('about') }}">Giới thiệu</a>
             <a class="{{ request()->routeIs('honors')?'active':'' }}" href="{{ route('honors') }}">Vinh danh</a>
             @if($menuEnabled('news'))<a class="{{ request()->routeIs('news.*')?'active':'' }}" href="{{ route('news.index') }}">{{ $menuLabel('news','Tin tức') }}</a>@endif
+            <a class="{{ request()->routeIs('gallery')?'active':'' }}" href="{{ route('gallery') }}">Hình ảnh</a>
             @if($menuEnabled('contact'))<a class="{{ request()->routeIs('contact')?'active':'' }}" href="{{ route('contact') }}">{{ $menuLabel('contact','Liên hệ') }}</a>@endif
             <a href="{{ route('policy') }}">Chính sách</a><a href="{{ route('login') }}">Tài khoản</a>
         </div>
