@@ -28,14 +28,11 @@
     </div>
 </section>
 <section class="honors-img">
-    <div class="container">
-        <img src="{{asset('/images/brand/vinhdanhbg-dung.png')}}" alt="">
+    <div class="honors-img-bg" style="--honors-bg: url('http://127.0.0.1:8000/images/brand/vinhdanhbg-dung.png');height: 200px;background-repeat: no-repeat;width: 100%;">
         <div class="title-honors-img">
-         <p>VINH DANH
-</p>
+            <p>VINH DANH</p>
         </div>
     </div>
-
 </section>
 <section class="honors-onor">
     <div class="container">

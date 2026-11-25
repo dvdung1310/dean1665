@@ -81,6 +81,35 @@ class HomeController extends Controller
         $posts=Post::with(['featuredImage','author'])->published()->latest('published_at')->paginate(9);
         return view('news.index',compact('posts'));
     }
+    public function gallery()
+    {
+        $categories = \App\Models\GalleryCategory::with('image')
+            ->active()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        return view('gallery', compact('categories'));
+    }
+
+    public function galleryCategory(\App\Models\GalleryCategory $galleryCategory)
+    {
+        $items = $galleryCategory->items()
+            ->with('image')
+            ->active()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        return view('gallery-category', compact('galleryCategory', 'items'));
+    }
+
+    public function galleryItem(\App\Models\GalleryCategory $galleryCategory, \App\Models\GalleryItem $item)
+    {
+        $item->load('image', 'photos.media');
+
+        return view('gallery-item', compact('galleryCategory', 'item'));
+    }
     public function post(Post $post)
     {
         abort_unless($post->status==='published' && $post->published_at?->isPast(),404);

@@ -13,6 +13,9 @@ Route::get('/vinh-danh/nam-{year}/{type}', [HomeController::class, 'honorDetail'
 Route::view('/chinh-sach', 'policy')->name('policy');
 Route::get('/tin-tuc-su-kien', [HomeController::class,'news'])->name('news.index');
 Route::get('/tin-tuc-su-kien/{post:slug}', [HomeController::class,'post'])->name('news.show');
+Route::get('/hinh-anh', [HomeController::class,'gallery'])->name('gallery');
+Route::get('/hinh-anh/{galleryCategory}', [HomeController::class,'galleryCategory'])->name('gallery.category');
+Route::get('/hinh-anh/{galleryCategory}/{item}', [HomeController::class,'galleryItem'])->name('gallery.item');
 Route::view('/lien-he', 'contact')->name('contact');
 Route::post('/lien-he', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 Route::get('/tai-khoan', fn () => auth('submitter')->check() ? redirect()->route('portal.projects') : redirect()->route('portal.login'))->name('account');
@@ -30,6 +33,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(func
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::resource('banners', \App\Http\Controllers\Admin\BannerController::class)->except('show')->middleware('permission:honors.manage');
+    Route::resource('gallery-categories', \App\Http\Controllers\Admin\GalleryCategoryController::class)->except('show')->middleware('permission:honors.manage');
+    Route::get('gallery-categories/{galleryCategory}/items', [\App\Http\Controllers\Admin\GalleryItemController::class, 'index'])->name('gallery-categories.items.index')->middleware('permission:honors.manage');
+    Route::get('gallery-categories/{galleryCategory}/items/create', [\App\Http\Controllers\Admin\GalleryItemController::class, 'create'])->name('gallery-categories.items.create')->middleware('permission:honors.manage');
+    Route::post('gallery-categories/{galleryCategory}/items', [\App\Http\Controllers\Admin\GalleryItemController::class, 'store'])->name('gallery-categories.items.store')->middleware(['permission:honors.manage', 'throttle:10,1']);
+    Route::get('gallery-categories/{galleryCategory}/items/{item}/edit', [\App\Http\Controllers\Admin\GalleryItemController::class, 'edit'])->name('gallery-categories.items.edit')->middleware('permission:honors.manage');
+    Route::put('gallery-categories/{galleryCategory}/items/{item}', [\App\Http\Controllers\Admin\GalleryItemController::class, 'update'])->name('gallery-categories.items.update')->middleware('permission:honors.manage');
+    Route::delete('gallery-categories/{galleryCategory}/items/{item}', [\App\Http\Controllers\Admin\GalleryItemController::class, 'destroy'])->name('gallery-categories.items.destroy')->middleware('permission:honors.manage');
+    Route::post('gallery-categories/{galleryCategory}/items/{item}/photos', [\App\Http\Controllers\Admin\GalleryItemPhotoController::class, 'store'])->name('gallery-categories.items.photos.store')->middleware('permission:honors.manage');
+    Route::delete('gallery-categories/{galleryCategory}/items/{item}/photos/{photo}', [\App\Http\Controllers\Admin\GalleryItemPhotoController::class, 'destroy'])->name('gallery-categories.items.photos.destroy')->middleware('permission:honors.manage');
     Route::resource('honors', \App\Http\Controllers\Admin\HonorController::class)->except('show')->middleware('permission:honors.manage');
     Route::get('honors/{honor}/individuals', [\App\Http\Controllers\Admin\HonorIndividualController::class, 'index'])->name('honors.individuals.index')->middleware('permission:honors.manage');
     Route::get('honors/{honor}/individuals/create', [\App\Http\Controllers\Admin\HonorIndividualController::class, 'create'])->name('honors.individuals.create')->middleware('permission:honors.manage');
