@@ -1,16 +1,34 @@
 @extends('layouts.app')
-@section('title','Kiến thức & Tin tức')
+@section('title','Tin tức & Sự kiện')
 @section('content')
-<section class="page-hero"><div class="container"><span class="eyebrow">Góc chia sẻ</span><h1>Kiến thức &amp; Tin tức</h1><p>Câu chuyện mùa vụ, kiến thức nông sản và những hoạt động mới nhất.</p></div></section>
-<section class="section container">
+<section class="section container news-index-section">
     @if($posts->count())
-        @php($featured=$posts->first())
-        <article class="news-hero-card">
-            <a class="news-hero-image" href="{{ route('news.show',$featured->slug) }}">@if($featured->featuredImage)<img src="{{ $featured->featuredImage->url }}" alt="{{ $featured->featuredImage->alt_text ?: $featured->title }}">@else<span>🌾</span>@endif</a>
-            <div><small>{{ $featured->published_at->format('d.m.Y') }} · TIN MỚI</small><h2><a href="{{ route('news.show',$featured->slug) }}">{{ $featured->title }}</a></h2><p>{{ $featured->excerpt }}</p><a class="read-more" href="{{ route('news.show',$featured->slug) }}">Đọc bài viết →</a></div>
-        </article>
-        <div class="article-grid">@foreach($posts->skip(1) as $post)<article class="article-card"><a class="article-image" href="{{ route('news.show',$post->slug) }}">@if($post->featuredImage)<img src="{{ $post->featuredImage->url }}" alt="{{ $post->title }}">@else<span>🌱</span>@endif</a><div><small>{{ $post->published_at->format('d.m.Y') }}</small><h3><a href="{{ route('news.show',$post->slug) }}">{{ $post->title }}</a></h3><p>{{ Str::limit($post->excerpt,120) }}</p><a class="read-more" href="{{ route('news.show',$post->slug) }}">Xem chi tiết →</a></div></article>@endforeach</div>
-        {{ $posts->links() }}
-    @else <div class="empty">Tin tức đang được cập nhật.</div> @endif
+        <div class="news-4col-grid">
+            @foreach($posts as $post)
+            <article class="news-4col-card">
+                <a class="news-4col-image" href="{{ route('news.show', $post->slug) }}">
+                    @if($post->featuredImage)
+                        <img src="{{ $post->featuredImage->url }}" alt="{{ $post->featuredImage->alt_text ?: $post->title }}" loading="lazy">
+                    @else
+                        <span class="news-4col-placeholder"><i class="fa-regular fa-newspaper"></i></span>
+                    @endif
+                </a>
+                <div class="news-4col-body">
+                    <h3 class="news-4col-title">
+                        <a href="{{ route('news.show', $post->slug) }}">{{ $post->title }}</a>
+                    </h3>
+                    <div class="news-4col-meta">
+                        <time><i class="fa-regular fa-clock"></i> {{ $post->published_at->format('d/m/Y H:i') }}</time>
+                        <span><i class="fa-regular fa-eye"></i> {{ number_format($post->views ?? 0) }} lượt xem</span>
+                    </div>
+                    <a class="news-4col-link" href="{{ route('news.show', $post->slug) }}">Xem chi tiết →</a>
+                </div>
+            </article>
+            @endforeach
+        </div>
+        <div class="news-pagination">{{ $posts->links() }}</div>
+    @else
+        <div class="empty">Tin tức đang được cập nhật.</div>
+    @endif
 </section>
 @endsection

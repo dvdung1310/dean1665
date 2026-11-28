@@ -22,11 +22,46 @@ class MediaController extends Controller
     public function store(Request $r) { $r->validate(['files'=>'required','files.*'=>'image|max:5120','alt_text'=>'nullable|max:180']); foreach($r->file('files') as $file){$name=Str::uuid().'.'.$file->extension();$path=$file->storeAs('media/'.date('Y/m'),$name,'uploads');Media::create(['name'=>pathinfo($file->getClientOriginalName(),PATHINFO_FILENAME),'file_name'=>$file->getClientOriginalName(),'path'=>$path,'disk'=>'uploads','mime_type'=>$file->getMimeType(),'size'=>$file->getSize(),'alt_text'=>$r->alt_text]);} return back()->with('success','Đã tải ảnh lên thư viện.'); }
     public function upload(Request $request)
     {
-        $request->validate(['upload'=>'required|image|max:5120','alt_text'=>'nullable|max:180']);
-        $file=$request->file('upload'); $name=Str::uuid().'.'.$file->extension();
-        $path=$file->storeAs('media/'.date('Y/m'),$name,'uploads');
-        $media=Media::create(['name'=>pathinfo($file->getClientOriginalName(),PATHINFO_FILENAME),'file_name'=>$file->getClientOriginalName(),'path'=>$path,'disk'=>'uploads','mime_type'=>$file->getMimeType(),'size'=>$file->getSize(),'alt_text'=>$request->alt_text]);
-        return response()->json(['url'=>$media->url,'default'=>$media->url,'media'=>['id'=>$media->id,'name'=>$media->name,'url'=>$media->url,'alt_text'=>$media->alt_text]]);
+        // Cho phép cả image, video, và pdf
+        $request->validate([
+            'upload'   => 'required|max:102400', // 100MB max
+            'alt_text' => 'nullable|max:180',
+            'type'     => 'nullable|in:image,video,pdf',
+        ]);
+        $file = $request->file('upload');
+        $mime = $file->getMimeType();
+        // Kiểm tra loại file hợp lệ
+        $allowed = [
+            'image/'  => ['jpg','jpeg','png','gif','webp','svg'],
+            'video/'  => ['mp4','mov','avi','webm','mkv'],
+            'application/pdf' => ['pdf'],
+        ];
+        $isAllowed = str_starts_with($mime, 'image/') || str_starts_with($mime, 'video/') || $mime === 'application/pdf';
+        if (! $isAllowed) {
+            return response()->json(['message' => 'Chỉ chấp nhận file ảnh, video, hoặc PDF.'], 422);
+        }
+        $name = Str::uuid() . '.' . $file->extension();
+        $path = $file->storeAs('media/' . date('Y/m'), $name, 'uploads');
+        $media = Media::create([
+            'name'      => pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
+            'file_name' => $file->getClientOriginalName(),
+            'path'      => $path,
+            'disk'      => 'uploads',
+            'mime_type' => $mime,
+            'size'      => $file->getSize(),
+            'alt_text'  => $request->alt_text,
+        ]);
+        return response()->json([
+            'url'     => $media->url,
+            'default' => $media->url,
+            'media'   => [
+                'id'        => $media->id,
+                'name'      => $media->name,
+                'url'       => $media->url,
+                'mime_type' => $media->mime_type,
+                'alt_text'  => $media->alt_text,
+            ],
+        ]);
     }
     public function update(Request $r, Media $medium) { $medium->update($r->validate(['name'=>'required|max:150','alt_text'=>'nullable|max:180'])); return back()->with('success','Đã cập nhật ảnh.'); }
     public function destroy(Media $medium)

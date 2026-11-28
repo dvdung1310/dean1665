@@ -35,4 +35,11 @@ class ContactMessageController extends Controller
         $contactMessage->update($data);
         return back()->with('success', 'Đã cập nhật trạng thái liên hệ.');
     }
+
+    public function destroy(ContactMessage $contactMessage): RedirectResponse
+    {
+        $contactMessage->delete();
+        return redirect()->route('admin.contact-messages.index')
+            ->with('success', 'Đã xóa liên hệ của ' . $contactMessage->name . '.');
+    }
 }

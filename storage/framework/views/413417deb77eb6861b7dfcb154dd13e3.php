@@ -15,6 +15,167 @@
         <a class="header-logo-position header-logo-left" href="<?php echo e(route('home')); ?>"><?php if(filled($siteSettings['header.left_logo_url']??null)): ?><img src="<?php echo e($siteSettings['header.left_logo_url']); ?>" alt="Logo trái"><?php endif; ?></a>
         <div class="header-logo-position header-logo-right"><?php if(filled($siteSettings['header.right_logo_url']??null)): ?><img src="<?php echo e($siteSettings['header.right_logo_url']); ?>" alt="Logo phải"><?php endif; ?></div>
     </div>
+    <style>
+        /* Force nav-dropdown to display on all screens */
+        nav.store-nav .nav-links > .nav-dropdown {
+            display: flex !important;
+            align-items: stretch !important;
+            height: 48px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            position: relative !important;
+        }
+        
+        nav.store-nav .nav-links > .nav-dropdown > a {
+            display: flex !important;
+            align-items: center !important;
+            height: 100% !important;
+            padding: 0 25px !important;
+            color: white !important;
+            text-decoration: none !important;
+            font-size: 11px !important;
+            text-transform: uppercase !important;
+            font-weight: 700 !important;
+            transition: background 0.2s !important;
+        }
+        
+        nav.store-nav .nav-links > .nav-dropdown > a:hover,
+        nav.store-nav .nav-links > .nav-dropdown > a.active {
+            background: #0b4fc9 !important;
+            color: white !important;
+        }
+        
+        /* Force overflow visible on parent containers */
+        nav.store-nav,
+        nav.store-nav > .container,
+        nav.store-nav .nav-links {
+            overflow: visible !important;
+        }
+        
+        /* Megamenu - hidden by default, JS controls show/hide */
+        nav.store-nav .nav-links > .nav-dropdown > .nav-megamenu {
+            position: fixed !important;
+            width: 980px !important;
+            max-width: 95vw !important;
+            display: none !important;
+            grid-template-columns: repeat(4, 1fr) !important;
+            gap: 16px !important;
+            background: white !important;
+            padding: 20px !important;
+            box-shadow: 0 18px 45px rgba(23, 63, 43, 0.14) !important;
+            border-radius: 8px !important;
+            overflow: hidden !important;
+            z-index: 99999 !important;
+        }
+        
+        .megamenu-post-card {
+            background: #f8f9fa !important;
+            border-radius: 8px !important;
+            overflow: hidden !important;
+            transition: transform 0.2s, box-shadow 0.2s !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        
+        .megamenu-post-card:hover {
+            transform: translateY(-2px) !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
+        }
+        
+        .megamenu-post-image {
+            width: 100% !important;
+            height: 140px !important;
+            overflow: hidden !important;
+            background: #e9ecef !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        
+        .megamenu-post-image img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+        }
+        
+        .megamenu-post-placeholder {
+            font-size: 48px !important;
+            opacity: 0.3 !important;
+        }
+        
+        .megamenu-post-body {
+            padding: 14px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+            flex: 1 !important;
+        }
+        
+        .megamenu-post-title {
+            margin: 0 !important;
+            font-size: 14px !important;
+            font-weight: 600 !important;
+            line-height: 1.4 !important;
+        }
+        
+        .megamenu-post-title a {
+            color: #212529 !important;
+            text-decoration: none !important;
+            display: -webkit-box !important;
+            -webkit-line-clamp: 2 !important;
+            -webkit-box-orient: vertical !important;
+            overflow: hidden !important;
+        }
+        
+        .megamenu-post-title a:hover {
+            color: #0b3d91 !important;
+        }
+        
+        .megamenu-post-meta {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 4px !important;
+            font-size: 11px !important;
+            color: #6c757d !important;
+        }
+        
+        .megamenu-post-meta time {
+            font-weight: 500 !important;
+        }
+        
+        .megamenu-post-link {
+            color: #0b3d91 !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            text-decoration: none !important;
+            margin-top: auto !important;
+        }
+        
+        .megamenu-post-link:hover {
+            text-decoration: underline !important;
+        }
+        
+        .megamenu-empty {
+            grid-column: 1 / -1 !important;
+            text-align: center !important;
+            padding: 40px 20px !important;
+            color: #6c757d !important;
+        }
+        
+        @media(max-width:1100px) {
+            nav.store-nav .nav-links > .nav-dropdown > .nav-megamenu {
+                grid-template-columns: repeat(2, 1fr) !important;
+                width: 500px !important;
+            }
+        }
+        
+        @media(max-width:600px) {
+            nav.store-nav .nav-links > .nav-dropdown > .nav-megamenu {
+                grid-template-columns: 1fr !important;
+                width: 320px !important;
+            }
+        }
+    </style>
     <nav class="store-nav header-menu"><div class="container">
         <button class="menu-toggle" aria-label="Mở menu"><i class="fa-solid fa-bars"></i></button>
         <div class="nav-links">
@@ -22,7 +183,37 @@
             <?php if($menuEnabled('home')): ?><a class="<?php echo e(request()->routeIs('home')?'active':''); ?>" href="<?php echo e(route('home')); ?>"><?php echo e($menuLabel('home','Trang chủ')); ?></a><?php endif; ?>
             <a class="<?php echo e(request()->routeIs('about')?'active':''); ?>" href="<?php echo e(route('about')); ?>">Giới thiệu</a>
             <a class="<?php echo e(request()->routeIs('honors')?'active':''); ?>" href="<?php echo e(route('honors')); ?>">Vinh danh</a>
-            <?php if($menuEnabled('news')): ?><a class="<?php echo e(request()->routeIs('news.*')?'active':''); ?>" href="<?php echo e(route('news.index')); ?>"><?php echo e($menuLabel('news','Tin tức')); ?></a><?php endif; ?>
+            <div class="nav-dropdown">
+                <a class="<?php echo e(request()->routeIs('news.*')?'active':''); ?>" href="<?php echo e(route('news.index')); ?>">Tin tức</a>
+                <div class="nav-megamenu">
+                    <?php $__empty_1 = true; $__currentLoopData = $headerRecentPosts ?? []; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $post): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+                        <article class="megamenu-post-card">
+                            <a href="<?php echo e(route('news.show', $post->slug)); ?>" class="megamenu-post-image">
+                                <?php if($post->featuredImage): ?>
+                                    <img src="<?php echo e($post->featuredImage->url); ?>" alt="<?php echo e($post->title); ?>" loading="lazy">
+                                <?php else: ?>
+                                    <span class="megamenu-post-placeholder">📰</span>
+                                <?php endif; ?>
+                            </a>
+                            <div class="megamenu-post-body">
+                                <h3 class="megamenu-post-title">
+                                    <a href="<?php echo e(route('news.show', $post->slug)); ?>"><?php echo e($post->title); ?></a>
+                                </h3>
+                                <div class="megamenu-post-meta">
+                                    <time><?php echo e($post->published_at?->format('d/m/Y H:i')); ?></time>
+                                    <span>👁 <?php echo e(number_format($post->views ?? 0)); ?> lượt xem</span>
+                                </div>
+                                <a href="<?php echo e(route('news.show', $post->slug)); ?>" class="megamenu-post-link">Xem chi tiết →</a>
+                            </div>
+                        </article>
+                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
+                        <div class="megamenu-empty">
+                            <p>Chưa có bài viết mới</p>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <a class="<?php echo e(request()->routeIs('gallery')?'active':''); ?>" href="<?php echo e(route('gallery')); ?>">Hình ảnh</a>
             <?php if($menuEnabled('contact')): ?><a class="<?php echo e(request()->routeIs('contact')?'active':''); ?>" href="<?php echo e(route('contact')); ?>"><?php echo e($menuLabel('contact','Liên hệ')); ?></a><?php endif; ?>
             <a href="<?php echo e(route('policy')); ?>">Chính sách</a><a href="<?php echo e(route('login')); ?>">Tài khoản</a>
         </div>
@@ -52,5 +243,6 @@
     <div class="official-footer-bottom"><div class="container"><span>© <?php echo e(date('Y')); ?> Dean1665. Mọi quyền được bảo lưu.</span><span>Website thông tin chính thức</span></div></div>
     <a class="back-to-top" href="#top" aria-label="Lên đầu trang"><i class="fa-solid fa-chevron-up"></i></a>
 </footer>
+<?php echo $__env->yieldPushContent('scripts'); ?>
 </body></html>
 <?php /**PATH C:\xampp\htdocs\dean1665\resources\views/layouts/app.blade.php ENDPATH**/ ?>

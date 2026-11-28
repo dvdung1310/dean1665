@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class ContactMessage extends Model
 {
-    protected $fillable = ['name', 'phone', 'email', 'message', 'status', 'mail_sent_at'];
+    protected $fillable = ['name', 'phone', 'email', 'address', 'subject', 'title', 'message', 'status', 'mail_sent_at'];
 
     protected function casts(): array
     {

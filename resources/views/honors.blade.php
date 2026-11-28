@@ -7,20 +7,6 @@
 @endpush
 
 @section('content')
-<section class="honors-header">
-    <div class="container">
-        <div class="honors-header-content">
-            <div class="honors-header-left">
-                <img src="{{ asset('images/brand/logo-dean.png') }}" alt="Logo" class="honors-logo">
-            </div>
-            <div class="honors-header-right">
-                <div class="honors-partner-logo">
-                    <img src="{{ asset('images/brand/logo-main-3.png') }}" alt="Logo đối tác">
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
 
 <section class="honors-breadcrumb">
     <div class="container">

@@ -15,6 +15,167 @@
         <a class="header-logo-position header-logo-left" href="{{ route('home') }}">@if(filled($siteSettings['header.left_logo_url']??null))<img src="{{ $siteSettings['header.left_logo_url'] }}" alt="Logo trái">@endif</a>
         <div class="header-logo-position header-logo-right">@if(filled($siteSettings['header.right_logo_url']??null))<img src="{{ $siteSettings['header.right_logo_url'] }}" alt="Logo phải">@endif</div>
     </div>
+    <style>
+        /* Force nav-dropdown to display on all screens */
+        nav.store-nav .nav-links > .nav-dropdown {
+            display: flex !important;
+            align-items: stretch !important;
+            height: 48px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            position: relative !important;
+        }
+        
+        nav.store-nav .nav-links > .nav-dropdown > a {
+            display: flex !important;
+            align-items: center !important;
+            height: 100% !important;
+            padding: 0 25px !important;
+            color: white !important;
+            text-decoration: none !important;
+            font-size: 11px !important;
+            text-transform: uppercase !important;
+            font-weight: 700 !important;
+            transition: background 0.2s !important;
+        }
+        
+        nav.store-nav .nav-links > .nav-dropdown > a:hover,
+        nav.store-nav .nav-links > .nav-dropdown > a.active {
+            background: #0b4fc9 !important;
+            color: white !important;
+        }
+        
+        /* Force overflow visible on parent containers */
+        nav.store-nav,
+        nav.store-nav > .container,
+        nav.store-nav .nav-links {
+            overflow: visible !important;
+        }
+        
+        /* Megamenu - hidden by default, JS controls show/hide */
+        nav.store-nav .nav-links > .nav-dropdown > .nav-megamenu {
+            position: fixed !important;
+            width: 980px !important;
+            max-width: 95vw !important;
+            display: none !important;
+            grid-template-columns: repeat(4, 1fr) !important;
+            gap: 16px !important;
+            background: white !important;
+            padding: 20px !important;
+            box-shadow: 0 18px 45px rgba(23, 63, 43, 0.14) !important;
+            border-radius: 8px !important;
+            overflow: hidden !important;
+            z-index: 99999 !important;
+        }
+        
+        .megamenu-post-card {
+            background: #f8f9fa !important;
+            border-radius: 8px !important;
+            overflow: hidden !important;
+            transition: transform 0.2s, box-shadow 0.2s !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        
+        .megamenu-post-card:hover {
+            transform: translateY(-2px) !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
+        }
+        
+        .megamenu-post-image {
+            width: 100% !important;
+            height: 140px !important;
+            overflow: hidden !important;
+            background: #e9ecef !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        
+        .megamenu-post-image img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+        }
+        
+        .megamenu-post-placeholder {
+            font-size: 48px !important;
+            opacity: 0.3 !important;
+        }
+        
+        .megamenu-post-body {
+            padding: 14px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+            flex: 1 !important;
+        }
+        
+        .megamenu-post-title {
+            margin: 0 !important;
+            font-size: 14px !important;
+            font-weight: 600 !important;
+            line-height: 1.4 !important;
+        }
+        
+        .megamenu-post-title a {
+            color: #212529 !important;
+            text-decoration: none !important;
+            display: -webkit-box !important;
+            -webkit-line-clamp: 2 !important;
+            -webkit-box-orient: vertical !important;
+            overflow: hidden !important;
+        }
+        
+        .megamenu-post-title a:hover {
+            color: #0b3d91 !important;
+        }
+        
+        .megamenu-post-meta {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 4px !important;
+            font-size: 11px !important;
+            color: #6c757d !important;
+        }
+        
+        .megamenu-post-meta time {
+            font-weight: 500 !important;
+        }
+        
+        .megamenu-post-link {
+            color: #0b3d91 !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            text-decoration: none !important;
+            margin-top: auto !important;
+        }
+        
+        .megamenu-post-link:hover {
+            text-decoration: underline !important;
+        }
+        
+        .megamenu-empty {
+            grid-column: 1 / -1 !important;
+            text-align: center !important;
+            padding: 40px 20px !important;
+            color: #6c757d !important;
+        }
+        
+        @media(max-width:1100px) {
+            nav.store-nav .nav-links > .nav-dropdown > .nav-megamenu {
+                grid-template-columns: repeat(2, 1fr) !important;
+                width: 500px !important;
+            }
+        }
+        
+        @media(max-width:600px) {
+            nav.store-nav .nav-links > .nav-dropdown > .nav-megamenu {
+                grid-template-columns: 1fr !important;
+                width: 320px !important;
+            }
+        }
+    </style>
     <nav class="store-nav header-menu"><div class="container">
         <button class="menu-toggle" aria-label="Mở menu"><i class="fa-solid fa-bars"></i></button>
         <div class="nav-links">
@@ -22,7 +183,36 @@
             @if($menuEnabled('home'))<a class="{{ request()->routeIs('home')?'active':'' }}" href="{{ route('home') }}">{{ $menuLabel('home','Trang chủ') }}</a>@endif
             <a class="{{ request()->routeIs('about')?'active':'' }}" href="{{ route('about') }}">Giới thiệu</a>
             <a class="{{ request()->routeIs('honors')?'active':'' }}" href="{{ route('honors') }}">Vinh danh</a>
-            @if($menuEnabled('news'))<a class="{{ request()->routeIs('news.*')?'active':'' }}" href="{{ route('news.index') }}">{{ $menuLabel('news','Tin tức') }}</a>@endif
+            <div class="nav-dropdown">
+                <a class="{{ request()->routeIs('news.*')?'active':'' }}" href="{{ route('news.index') }}">Tin tức</a>
+                <div class="nav-megamenu">
+                    @forelse($headerRecentPosts ?? [] as $post)
+                        <article class="megamenu-post-card">
+                            <a href="{{ route('news.show', $post->slug) }}" class="megamenu-post-image">
+                                @if($post->featuredImage)
+                                    <img src="{{ $post->featuredImage->url }}" alt="{{ $post->title }}" loading="lazy">
+                                @else
+                                    <span class="megamenu-post-placeholder">📰</span>
+                                @endif
+                            </a>
+                            <div class="megamenu-post-body">
+                                <h3 class="megamenu-post-title">
+                                    <a href="{{ route('news.show', $post->slug) }}">{{ $post->title }}</a>
+                                </h3>
+                                <div class="megamenu-post-meta">
+                                    <time>{{ $post->published_at?->format('d/m/Y H:i') }}</time>
+                                    <span>👁 {{ number_format($post->views ?? 0) }} lượt xem</span>
+                                </div>
+                                <a href="{{ route('news.show', $post->slug) }}" class="megamenu-post-link">Xem chi tiết →</a>
+                            </div>
+                        </article>
+                    @empty
+                        <div class="megamenu-empty">
+                            <p>Chưa có bài viết mới</p>
+                        </div>
+                    @endforelse
+                </div>
+            </div>
             <a class="{{ request()->routeIs('gallery')?'active':'' }}" href="{{ route('gallery') }}">Hình ảnh</a>
             @if($menuEnabled('contact'))<a class="{{ request()->routeIs('contact')?'active':'' }}" href="{{ route('contact') }}">{{ $menuLabel('contact','Liên hệ') }}</a>@endif
             <a href="{{ route('policy') }}">Chính sách</a><a href="{{ route('login') }}">Tài khoản</a>
@@ -53,4 +243,5 @@
     <div class="official-footer-bottom"><div class="container"><span>© {{ date('Y') }} Dean1665. Mọi quyền được bảo lưu.</span><span>Website thông tin chính thức</span></div></div>
     <a class="back-to-top" href="#top" aria-label="Lên đầu trang"><i class="fa-solid fa-chevron-up"></i></a>
 </footer>
+@stack('scripts')
 </body></html>

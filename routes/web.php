@@ -14,7 +14,7 @@ Route::get('/tin-tuc-su-kien/{post:slug}', [HomeController::class,'post'])->name
 Route::get('/hinh-anh', [HomeController::class,'gallery'])->name('gallery');
 Route::get('/hinh-anh/{galleryCategory}', [HomeController::class,'galleryCategory'])->name('gallery.category');
 Route::get('/hinh-anh/{galleryCategory}/{item}', [HomeController::class,'galleryItem'])->name('gallery.item');
-Route::view('/lien-he', 'contact')->name('contact');
+Route::get('/lien-he', [ContactController::class, 'index'])->name('contact');
 Route::post('/lien-he', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 Route::middleware('guest')->group(function(){ Route::get('/dang-nhap',[AuthController::class,'create'])->name('login'); Route::post('/dang-nhap',[AuthController::class,'store']); });
 Route::post('/dang-xuat',[AuthController::class,'destroy'])->middleware('auth')->name('logout');
@@ -23,6 +23,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(func
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::resource('banners', \App\Http\Controllers\Admin\BannerController::class)->except('show')->middleware('permission:honors.manage');
+    Route::resource('news-categories', \App\Http\Controllers\Admin\NewsCategoryController::class)->except('show')->middleware('permission:news.create,news.edit');
     Route::resource('gallery-categories', \App\Http\Controllers\Admin\GalleryCategoryController::class)->except('show')->middleware('permission:honors.manage');
     Route::get('gallery-categories/{galleryCategory}/items', [\App\Http\Controllers\Admin\GalleryItemController::class, 'index'])->name('gallery-categories.items.index')->middleware('permission:honors.manage');
     Route::get('gallery-categories/{galleryCategory}/items/create', [\App\Http\Controllers\Admin\GalleryItemController::class, 'create'])->name('gallery-categories.items.create')->middleware('permission:honors.manage');
@@ -51,6 +52,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(func
         Route::get('contact-messages', [\App\Http\Controllers\Admin\ContactMessageController::class, 'index'])->name('contact-messages.index');
         Route::get('contact-messages/{contactMessage}', [\App\Http\Controllers\Admin\ContactMessageController::class, 'show'])->name('contact-messages.show');
         Route::put('contact-messages/{contactMessage}', [\App\Http\Controllers\Admin\ContactMessageController::class, 'update'])->name('contact-messages.update');
+        Route::delete('contact-messages/{contactMessage}', [\App\Http\Controllers\Admin\ContactMessageController::class, 'destroy'])->name('contact-messages.destroy');
     });
     Route::resource('users', UserController::class)->except('show')->middleware('permission:accounts.manage');
     Route::resource('roles', RoleController::class)->except('show')->middleware('permission:accounts.manage,news.permissions.manage');

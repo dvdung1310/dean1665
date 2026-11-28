@@ -22,6 +22,7 @@ class SettingController extends Controller
             'intro.title'=>'nullable|max:180','intro.content'=>'nullable|max:3000','intro.media_type'=>'nullable|in:image,video','intro.image_id'=>'nullable|exists:media,id','intro.video_url'=>'nullable|url|max:500','intro.button_text'=>'nullable|max:80','intro.button_url'=>'nullable|max:500',
             'smtp.host'=>'nullable|max:180','smtp.port'=>'nullable|integer|min:1|max:65535','smtp.username'=>'nullable|max:180','smtp.password'=>'nullable|max:500','smtp.encryption'=>'nullable|in:tls,ssl,none','smtp.from_address'=>'nullable|email|max:180','smtp.from_name'=>'nullable|max:180',
             'menu.*.label'=>'nullable|max:80','menu.*.enabled'=>'nullable|boolean',
+            'contact.address'=>'nullable|max:255','contact.phone'=>'nullable|max:50','contact.email'=>'nullable|email|max:150','contact.map_embed'=>'nullable|max:2000','contact.description'=>'nullable|max:1000',
         ]);
         Setting::put('general','site.name',$data['site_name']);
         Setting::put('general','site.favicon_image_id',$data['favicon_image_id']??null);
@@ -32,6 +33,12 @@ class SettingController extends Controller
         foreach(['host','port','username','encryption','from_address','from_name'] as $field)Setting::put('smtp',"smtp.$field",data_get($data,"smtp.$field"));
         if (filled(data_get($data, 'smtp.password'))) Setting::put('smtp','smtp.password',data_get($data,'smtp.password'),true);
         foreach(['home','news','contact'] as $item){Setting::put('menu',"menu.$item.label",data_get($data,"menu.$item.label"));Setting::put('menu',"menu.$item.enabled",$request->boolean("menu.$item.enabled"));}
+        
+        // Contact info settings
+        foreach(['address','phone','email','map_embed','description'] as $field) {
+            Setting::put('contact', "contact.$field", data_get($data, "contact.$field"));
+        }
+        
         return back()->with('success','Đã lưu cấu hình website.');
     }
     public function testMail(Request $request)
