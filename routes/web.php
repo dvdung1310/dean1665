@@ -2,7 +2,9 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\{HomeController, AuthController, ContactController};
+use App\Http\Controllers\{SubmissionController, SubmitterPortalController};
 use App\Http\Controllers\Admin\{DashboardController, MediaController, PostController, ProfileController, RoleController, SettingController, UserController};
+use App\Http\Controllers\Admin\{CompetitionController, CompetitionCategoryController, CompetitionAudienceController};
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/gioi-thieu', [HomeController::class, 'about'])->name('about');
@@ -16,6 +18,13 @@ Route::get('/hinh-anh/{galleryCategory}', [HomeController::class,'galleryCategor
 Route::get('/hinh-anh/{galleryCategory}/{item}', [HomeController::class,'galleryItem'])->name('gallery.item');
 Route::get('/lien-he', [ContactController::class, 'index'])->name('contact');
 Route::post('/lien-he', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
+Route::get('/tai-khoan', fn () => auth('submitter')->check() ? redirect()->route('portal.projects') : redirect()->route('portal.login'))->name('account');
+Route::get('/nop-bai',[SubmissionController::class,'index'])->name('submissions.index');
+Route::post('/nop-bai/tai-file',[\App\Http\Controllers\TemporaryUploadController::class,'chunk'])->name('submissions.upload');
+Route::get('/nop-bai/{competition:slug}',[SubmissionController::class,'create'])->name('submissions.create');
+Route::post('/nop-bai/{competition:slug}',[SubmissionController::class,'store'])->middleware('throttle:5,1')->name('submissions.store');
+Route::middleware('guest:submitter')->group(function(){Route::get('/tai-khoan-du-thi/dang-nhap',[SubmitterPortalController::class,'login'])->name('portal.login');Route::post('/tai-khoan-du-thi/dang-nhap',[SubmitterPortalController::class,'authenticate']);});
+Route::prefix('tai-khoan-du-thi')->name('portal.')->middleware('auth:submitter')->group(function(){Route::get('/',[SubmitterPortalController::class,'index'])->name('projects');Route::get('/{competition}/{project}',[SubmitterPortalController::class,'show'])->name('show');Route::post('/dang-xuat',[SubmitterPortalController::class,'logout'])->name('logout');});
 Route::middleware('guest')->group(function(){ Route::get('/dang-nhap',[AuthController::class,'create'])->name('login'); Route::post('/dang-nhap',[AuthController::class,'store']); });
 Route::post('/dang-xuat',[AuthController::class,'destroy'])->middleware('auth')->name('logout');
 Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(function(){
@@ -56,6 +65,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(func
     });
     Route::resource('users', UserController::class)->except('show')->middleware('permission:accounts.manage');
     Route::resource('roles', RoleController::class)->except('show')->middleware('permission:accounts.manage,news.permissions.manage');
+    Route::middleware('permission:submissions.rounds.manage')->group(function () {
+        Route::resource('competitions', CompetitionController::class);
+        Route::post('competitions/{competition}/categories', [CompetitionCategoryController::class,'store'])->name('competitions.categories.store');
+        Route::delete('competitions/{competition}/categories/{category}', [CompetitionCategoryController::class,'destroy'])->name('competitions.categories.destroy');
+        Route::post('competitions/{competition}/audiences', [CompetitionAudienceController::class,'store'])->name('competitions.audiences.store');
+        Route::delete('competitions/{competition}/audiences/{audience}', [CompetitionAudienceController::class,'destroy'])->name('competitions.audiences.destroy');
+    });
     Route::middleware('permission:accounts.manage')->group(function () {
         Route::get('settings',[SettingController::class,'edit'])->name('settings.edit');
         Route::put('settings',[SettingController::class,'update'])->name('settings.update');
