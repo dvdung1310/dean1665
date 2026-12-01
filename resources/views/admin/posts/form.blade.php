@@ -179,6 +179,120 @@
                 </label>
             </section>
 
+            {{-- Bài viết thuộc các nhóm tin --}}
+            <section class="panel">
+                <h2>Bài viết thuộc các nhóm tin</h2>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <input type="radio" name="post_group" value="featured" 
+                            @checked(old('post_group', $post->post_group) === 'featured')
+                            style="width:16px;height:16px;cursor:pointer;">
+                        <span style="font-size:13px;">Tin tiêu điểm</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <input type="radio" name="post_group" value="latest" 
+                            @checked(old('post_group', $post->post_group) === 'latest')
+                            style="width:16px;height:16px;cursor:pointer;">
+                        <span style="font-size:13px;">Tin mới nhất</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <input type="radio" name="post_group" value="" 
+                            @checked(old('post_group', $post->post_group) === '' || old('post_group', $post->post_group) === null)
+                            style="width:16px;height:16px;cursor:pointer;">
+                        <span style="font-size:13px;">Không thuộc nhóm nào</span>
+                    </label>
+                </div>
+            </section>
+
+            {{-- Keywords & Tags --}}
+            <section class="panel">
+                <h2>Các keyword cho bài viết</h2>
+                <label class="field">
+                    <input type="text" name="keywords" value="{{ old('keywords', $post->keywords) }}"
+                        placeholder="keyword1, keyword2, keyword3..."
+                        style="font-size:13px;padding:8px 10px;">
+                    <small style="display:block;margin-top:4px;color:#888;font-size:11px;">Phân tách bằng dấu phẩy</small>
+                </label>
+            </section>
+
+            <section class="panel">
+                <h2>Các tag cho bài viết</h2>
+                <label class="field">
+                    <input type="text" name="tags" value="{{ old('tags', $post->tags) }}"
+                        placeholder="tag1, tag2, tag3..."
+                        style="font-size:13px;padding:8px 10px;">
+                    <small style="display:block;margin-top:4px;color:#888;font-size:11px;">Phân tách bằng dấu phẩy</small>
+                </label>
+            </section>
+
+            {{-- Cho phép thảo luận --}}
+            <section class="panel">
+                <h2>Cho phép thảo luận</h2>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <input type="checkbox" name="allow_comments" value="1"
+                            @checked(old('allow_comments', $post->allow_comments ?? true))
+                            style="width:16px;height:16px;cursor:pointer;">
+                        <span style="font-size:13px;">Cho phép bình luận</span>
+                    </label>
+                </div>
+            </section>
+
+            {{-- Tính năng mở rộng --}}
+            <section class="panel">
+                <h2>Tính năng mở rộng</h2>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <input type="checkbox" name="featured_on_homepage" value="1"
+                            @checked(old('featured_on_homepage', $post->featured_on_homepage))
+                            style="width:16px;height:16px;cursor:pointer;">
+                        <span style="font-size:13px;">Hiển thị trên trang chủ</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <input type="checkbox" name="allow_print" value="1"
+                            @checked(old('allow_print', $post->allow_print ?? true))
+                            style="width:16px;height:16px;cursor:pointer;">
+                        <span style="font-size:13px;">Cho phép in ấn</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <input type="checkbox" name="allow_send" value="1"
+                            @checked(old('allow_send', $post->allow_send ?? true))
+                            style="width:16px;height:16px;cursor:pointer;">
+                        <span style="font-size:13px;">Cho phép gửi bài viết qua email</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                        <input type="checkbox" name="keep_copyright" value="1"
+                            @checked(old('keep_copyright', $post->keep_copyright ?? true))
+                            style="width:16px;height:16px;cursor:pointer;">
+                        <span style="font-size:13px;">Giữ bản quyền khi copy</span>
+                    </label>
+                </div>
+            </section>
+
+            {{-- Chọn bố cục --}}
+            <section class="panel">
+                <h2>Chọn bố cục của bài viết</h2>
+                <label class="field">
+                    <select name="layout_id" style="font-size:13px;">
+                        <option value="">— Mặc định —</option>
+                        <option value="1" @selected(old('layout_id', $post->layout_id) == 1)>Bố cục 1 cột</option>
+                        <option value="2" @selected(old('layout_id', $post->layout_id) == 2)>Bố cục 2 cột</option>
+                        <option value="3" @selected(old('layout_id', $post->layout_id) == 3)>Bố cục toàn màn hình</option>
+                    </select>
+                </label>
+            </section>
+
+            {{-- Thời gian hết hạn --}}
+            <section class="panel">
+                <h2>Thời gian hết hạn</h2>
+                <label class="field">
+                    <input type="datetime-local" name="expires_at"
+                        value="{{ old('expires_at', $post->expires_at?->format('Y-m-d\TH:i')) }}"
+                        style="font-size:13px;padding:8px 10px;">
+                    <small style="display:block;margin-top:4px;color:#888;font-size:11px;">Để trống nếu không có thời hạn</small>
+                </label>
+            </section>
+
             <section class="panel">
                 <h2>Ảnh đại diện</h2>
                 <input id="featured-image-id" type="hidden" name="featured_image_id"

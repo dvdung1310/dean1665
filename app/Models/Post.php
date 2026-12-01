@@ -9,8 +9,40 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 class Post extends Model
 {
-    protected $fillable = ['user_id','featured_image_id','news_category_id','title','slug','excerpt','content','status','published_at','views','video_url'];
-    protected function casts(): array { return ['published_at' => 'datetime']; }
+    protected $fillable = [
+        'user_id',
+        'featured_image_id',
+        'news_category_id',
+        'title',
+        'slug',
+        'excerpt',
+        'content',
+        'status',
+        'published_at',
+        'views',
+        'video_url',
+        'post_group',
+        'keywords',
+        'tags',
+        'featured_on_homepage',
+        'allow_comments',
+        'allow_print',
+        'allow_send',
+        'keep_copyright',
+        'layout_id',
+        'expires_at'
+    ];
+    protected function casts(): array { 
+        return [
+            'published_at' => 'datetime',
+            'expires_at' => 'datetime',
+            'featured_on_homepage' => 'boolean',
+            'allow_comments' => 'boolean',
+            'allow_print' => 'boolean',
+            'allow_send' => 'boolean',
+            'keep_copyright' => 'boolean',
+        ]; 
+    }
 
     public function author(): BelongsTo { return $this->belongsTo(User::class, 'user_id'); }
     public function featuredImage(): BelongsTo { return $this->belongsTo(Media::class, 'featured_image_id'); }

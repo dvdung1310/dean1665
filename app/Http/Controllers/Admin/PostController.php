@@ -97,7 +97,26 @@ class PostController extends Controller
             'news_category_id'=>'nullable|exists:news_categories,id',
             'status'=>['required',Rule::in(['draft','published'])],'published_at'=>'nullable|date',
             'video_url'=>'nullable|url|max:500',
+            // Các trường mới
+            'post_group'=>'nullable|in:featured,latest',
+            'keywords'=>'nullable|string|max:1000',
+            'tags'=>'nullable|string|max:1000',
+            'featured_on_homepage'=>'nullable|boolean',
+            'allow_comments'=>'nullable|boolean',
+            'allow_print'=>'nullable|boolean',
+            'allow_send'=>'nullable|boolean',
+            'keep_copyright'=>'nullable|boolean',
+            'layout_id'=>'nullable|integer',
+            'expires_at'=>'nullable|date',
         ]);
+        
+        // Convert checkbox values
+        $data['featured_on_homepage'] = isset($data['featured_on_homepage']) && $data['featured_on_homepage'] === '1';
+        $data['allow_comments'] = isset($data['allow_comments']) && $data['allow_comments'] === '1';
+        $data['allow_print'] = isset($data['allow_print']) && $data['allow_print'] === '1';
+        $data['allow_send'] = isset($data['allow_send']) && $data['allow_send'] === '1';
+        $data['keep_copyright'] = isset($data['keep_copyright']) && $data['keep_copyright'] === '1';
+        
         $data['slug']=Str::slug($data['slug'] ?: $data['title']);
         validator(['slug'=>$data['slug']], ['slug'=>Rule::unique('posts','slug')->ignore($post?->id)])->validate();
         if($data['status']==='published' && empty($data['published_at'])) $data['published_at']=now();
