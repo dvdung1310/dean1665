@@ -2091,12 +2091,25 @@ footer,
 
 .post-editor-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 290px;
-    gap: 22px
+    grid-template-columns: 1fr 320px;
+    gap: 24px;
+    align-items: start;
 }
 
 .post-editor-layout aside .panel {
-    padding: 20px
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.post-editor-layout aside .panel:last-child {
+    margin-bottom: 0;
+}
+
+.post-editor-layout aside .panel h2 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 0 12px 0;
+    color: #1f2937;
 }
 
 .post-editor-layout aside h3 {
