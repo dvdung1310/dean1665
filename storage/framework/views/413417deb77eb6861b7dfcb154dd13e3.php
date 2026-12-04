@@ -27,22 +27,19 @@
         }
         
         nav.store-nav .nav-links > .nav-dropdown > a {
-            display: flex !important;
-            align-items: center !important;
-            height: 100% !important;
-            padding: 0 25px !important;
-            color: white !important;
-            text-decoration: none !important;
-            font-size: 11px !important;
-            text-transform: uppercase !important;
-            font-weight: 700 !important;
-            transition: background 0.2s !important;
+                color: #171717;
+    white-space: nowrap;
+    align-items: center;
+    padding: 0 15px !important;
+    font-size: 16px !important;
+    font-weight: 500 !important;
+    display: flex;
         }
         
         nav.store-nav .nav-links > .nav-dropdown > a:hover,
         nav.store-nav .nav-links > .nav-dropdown > a.active {
-            background: #0b4fc9 !important;
-            color: white !important;
+
+            color: #0b4fc9 !important;
         }
         
         /* Force overflow visible on parent containers */
@@ -184,7 +181,7 @@
             <a class="<?php echo e(request()->routeIs('about')?'active':''); ?>" href="<?php echo e(route('about')); ?>">Giới thiệu</a>
             <a class="<?php echo e(request()->routeIs('honors')?'active':''); ?>" href="<?php echo e(route('honors')); ?>">Vinh danh</a>
             <div class="nav-dropdown">
-                <a class="<?php echo e(request()->routeIs('news.*')?'active':''); ?>" href="<?php echo e(route('news.index')); ?>">Tin tức</a>
+                <a class="<?php echo e(request()->routeIs('news.*')?'active':''); ?>" href="<?php echo e(route('news.index')); ?>">TIN TỨC</a>
                 <div class="nav-megamenu">
                     <?php $__empty_1 = true; $__currentLoopData = $headerRecentPosts ?? []; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $post): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
                         <article class="megamenu-post-card">

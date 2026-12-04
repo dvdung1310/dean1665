@@ -27,22 +27,19 @@
         }
         
         nav.store-nav .nav-links > .nav-dropdown > a {
-            display: flex !important;
-            align-items: center !important;
-            height: 100% !important;
-            padding: 0 25px !important;
-            color: white !important;
-            text-decoration: none !important;
-            font-size: 11px !important;
-            text-transform: uppercase !important;
-            font-weight: 700 !important;
-            transition: background 0.2s !important;
+                color: #171717;
+    white-space: nowrap;
+    align-items: center;
+    padding: 0 15px !important;
+    font-size: 16px !important;
+    font-weight: 500 !important;
+    display: flex;
         }
         
         nav.store-nav .nav-links > .nav-dropdown > a:hover,
         nav.store-nav .nav-links > .nav-dropdown > a.active {
-            background: #0b4fc9 !important;
-            color: white !important;
+
+            color: #0b4fc9 !important;
         }
         
         /* Force overflow visible on parent containers */
@@ -184,7 +181,7 @@
             <a class="{{ request()->routeIs('about')?'active':'' }}" href="{{ route('about') }}">Giới thiệu</a>
             <a class="{{ request()->routeIs('honors')?'active':'' }}" href="{{ route('honors') }}">Vinh danh</a>
             <div class="nav-dropdown">
-                <a class="{{ request()->routeIs('news.*')?'active':'' }}" href="{{ route('news.index') }}">Tin tức</a>
+                <a class="{{ request()->routeIs('news.*')?'active':'' }}" href="{{ route('news.index') }}">TIN TỨC</a>
                 <div class="nav-megamenu">
                     @forelse($headerRecentPosts ?? [] as $post)
                         <article class="megamenu-post-card">

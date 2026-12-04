@@ -1,153 +1,140 @@
 @extends('layouts.admin')
-@section('title','Tin tức & Sự kiện')
+@section('title','Danh sách bài viết')
 @section('content')
 
-{{-- Stats --}}
-<div class="user-stats">
-    <article>
-        <span class="user-stat-icon blue"><i class="fa-regular fa-newspaper"></i></span>
-        <div>
-            <strong>{{ $posts->total() }}</strong>
-            <b>Tổng bài viết</b>
-            <small>Tất cả bài viết trong hệ thống</small>
-        </div>
-    </article>
-    <article>
-        <span class="user-stat-icon green"><i class="fa-solid fa-circle-check"></i></span>
-        <div>
-            <strong>{{ $published }}</strong>
-            <b>Đã đăng</b>
-            <small>Đang hiển thị trên website</small>
-        </div>
-    </article>
-    <article>
-        <span class="user-stat-icon amber"><i class="fa-regular fa-clock"></i></span>
-        <div>
-            <strong>{{ $drafts }}</strong>
-            <b>Bản nháp</b>
-            <small>Chưa được xuất bản</small>
-        </div>
-    </article>
+<div class="admin-title">
+    <div>
+        <h1>Danh sách bài viết</h1>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <a class="btn secondary" href="{{ route('admin.posts.create') }}">
+            <i class="fa-solid fa-plus"></i> Thêm tin tức
+        </a>
+        <button type="button" class="btn secondary">
+            <i class="fa-solid fa-file-export"></i> Xuất Excel
+        </button>
+    </div>
 </div>
 
 {{-- Filter card --}}
-<section class="user-filter-card">
-    <div class="user-filter-head">
-        <div>
-            <h1>Danh sách tin tức</h1>
-            <p>Quản lý bài viết và sự kiện hiển thị trên website.</p>
-        </div>
-        @if(auth()->user()->hasPermission('news.create'))
-        <a class="user-add-btn" href="{{ route('admin.posts.create') }}">
-            <i class="fa-solid fa-plus"></i> Viết bài mới
-        </a>
-        @endif
-    </div>
-    <form class="user-filters" method="get" action="{{ route('admin.posts.index') }}">
-        <label class="user-search">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input name="q" value="{{ request('q') }}" placeholder="Tìm theo tiêu đề bài viết...">
-        </label>
-        <label class="user-select">
-            <i class="fa-solid fa-filter"></i>
-            <select name="status">
-                <option value="">Tất cả trạng thái</option>
-                <option value="published" @selected(request('status')==='published')>Đã đăng</option>
-                <option value="draft" @selected(request('status')==='draft')>Bản nháp</option>
-            </select>
-            <i class="fa-solid fa-chevron-down"></i>
-        </label>
-        <label class="user-select">
-            <i class="fa-solid fa-list-ol"></i>
-            <select name="per_page">
-                @foreach([10,15,25,50] as $size)
-                <option value="{{ $size }}" @selected((int)request('per_page',15)===$size)>{{ $size }} bài/trang</option>
-                @endforeach
-            </select>
-            <i class="fa-solid fa-chevron-down"></i>
-        </label>
-        <button class="user-filter-submit" type="submit">
-            <i class="fa-solid fa-sliders"></i> Lọc
+<section style="background:#fff;padding:20px;border-radius:8px;margin-bottom:20px;border:1px solid #e5e7eb !important;">
+    <form class="user-filters" method="get" action="{{ route('admin.posts.index') }}" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <input type="text" name="q" value="{{ request('q') }}" placeholder="Từ khóa tìm kiếm"
+            style="flex:1;min-width:200px;padding:8px 12px;border:1px solid #d1d5db !important;border-radius:4px;font-size:13px;">
+        
+        <select name="category" style="padding:8px 12px;border:1px solid #d1d5db !important;border-radius:4px;font-size:13px;min-width:180px;">
+            <option value="">Tìm kiếm theo →</option>
+            <option value="title" @selected(request('category')==='title')>Tiêu đề</option>
+            <option value="author" @selected(request('category')==='author')>Tác giả</option>
+            <option value="content" @selected(request('category')==='content')>Nội dung</option>
+        </select>
+
+        <select name="status" style="padding:8px 12px;border:1px solid #d1d5db !important;border-radius:4px;font-size:13px;min-width:180px;">
+            <option value="">Tất cả các chuyên mục</option>
+            @foreach($categories ?? [] as $cat)
+            <option value="{{ $cat->id }}" @selected(request('status')==$cat->id)>{{ $cat->name }}</option>
+            @endforeach
+        </select>
+
+        <select name="per_page" style="padding:8px 12px;border:1px solid #d1d5db !important;border-radius:4px;font-size:13px;">
+            <option value="-- Trạng thái --">-- Trạng thái --</option>
+            <option value="published" @selected(request('per_page')==='published')>Xuất bản</option>
+            <option value="draft" @selected(request('per_page')==='draft')>Bản nháp</option>
+        </select>
+
+        <input type="number" name="limit" value="{{ request('limit', 50) }}" placeholder="50"
+            style="width:80px;padding:8px 12px;border:1px solid #d1d5db !important;border-radius:4px;font-size:13px;">
+
+        <button type="submit" class="btn" style="padding:8px 20px;background:#0b7cbf;color:#fff;border:0;border-radius:4px;font-size:13px;font-weight:600;cursor:pointer;">
+            Tìm kiếm
         </button>
-        @if(request()->hasAny(['q','status','per_page']))
-        <a class="user-filter-reset" href="{{ route('admin.posts.index') }}">
-            <i class="fa-solid fa-rotate-left"></i> Đặt lại
-        </a>
-        @endif
     </form>
-</section>
+    
+    <div style="margin-top:12px;font-size:12px;color:#6b7280;font-style:italic;">
+        Từ khóa tìm kiếm không ít hơn 2 ký tự, không lớn hơn 64 ký tự, không dùng các mã html
+    </div>
+</div>
 
 {{-- Table card --}}
-<section class="user-table-card">
-    <div class="user-result-bar">
-        <span>Hiển thị <b>{{ $posts->firstItem() ?? 0 }}–{{ $posts->lastItem() ?? 0 }}</b> trong <b>{{ $posts->total() }}</b> bài viết</span>
-        @if(request()->hasAny(['q','status']))<small>Kết quả đã được lọc</small>@endif
-    </div>
-    <div class="table-wrap">
-        <table class="user-table">
+<section style="background:#fff;border-radius:8px;overflow:hidden;border:1px solid #e5e7eb !important;">
+    <div style="overflow-x:auto;">
+        <table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;">
             <thead>
-                <tr>
-                    <th class="user-index">STT</th>
-                    <th>Bài viết</th>
-                    <th>Tác giả</th>
-                    <th>Ngày đăng</th>
-                    <th>Trạng thái</th>
-                    <th class="user-actions-head">Thao tác</th>
+                <tr style="background:#f9fafb;">
+                    <th style="padding:12px 10px;text-align:center;font-weight:600;width:50px;border:1px solid #d1d5db !important;">
+                        <input type="checkbox" style="width:16px;height:16px;cursor:pointer;">
+                    </th>
+                    <th style="padding:12px 10px;text-align:left;font-weight:600;border:1px solid #d1d5db !important;">Tiêu đề</th>
+                    <th style="padding:12px 10px;text-align:center;font-weight:600;width:160px;border:1px solid #d1d5db !important;">Thời gian đăng</th>
+                    <th style="padding:12px 10px;text-align:center;font-weight:600;width:130px;border:1px solid #d1d5db !important;">Người tạo</th>
+                    <th style="padding:12px 10px;text-align:center;font-weight:600;width:110px;border:1px solid #d1d5db !important;">Trạng thái</th>
+                    <th style="padding:12px 10px;text-align:center;font-weight:600;width:70px;border:1px solid #d1d5db !important;">
+                        <i class="fa-regular fa-eye" title="Lượt xem"></i>
+                    </th>
+                    <th style="padding:12px 10px;text-align:center;font-weight:600;width:70px;border:1px solid #d1d5db !important;">
+                        <i class="fa-regular fa-comment" title="Bình luận"></i>
+                    </th>
+                    <th style="padding:12px 10px;text-align:center;font-weight:600;width:70px;border:1px solid #d1d5db !important;">
+                        <i class="fa-solid fa-tag" title="Tags"></i>
+                    </th>
+                    <th style="padding:12px 16px;text-align:center;font-weight:600;width:180px;border:1px solid #d1d5db !important;">Chức năng</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($posts as $post)
                 <tr>
-                    <td class="user-index">{{ ($posts->firstItem() ?? 1) + $loop->index }}</td>
-                    <td>
-                        <div class="user-identity">
-                            @if($post->featuredImage)
-                            <img src="{{ $post->featuredImage->url }}" alt=""
-                                style="width:48px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;">
-                            @else
-                            <div style="width:48px;height:48px;background:#f1f4f8;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="fa-regular fa-image" style="color:#aaa;font-size:18px;"></i>
-                            </div>
-                            @endif
-                            <div>
-                                <b>{{ $post->title }}</b>
-                                <small>/{{ $post->slug }}</small>
-                            </div>
-                        </div>
+                    <td style="padding:10px;text-align:center;border:1px solid #e5e7eb !important;">
+                        <input type="checkbox" value="{{ $post->id }}" style="width:16px;height:16px;cursor:pointer;">
                     </td>
-                    <td>{{ $post->author?->name ?: '—' }}</td>
-                    <td>
-                        @if($post->published_at)
-                        <span class="user-date">
-                            {{ $post->published_at->format('d/m/Y') }}
-                            <small>{{ $post->published_at->format('H:i') }}</small>
+                    <td style="padding:10px;border:1px solid #e5e7eb !important;max-width:300px;">
+                        <a href="{{ route('admin.posts.edit', $post) }}" 
+                            style="color:#0b3d91;font-weight:500;text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;"
+                            title="{{ $post->title }}">
+                            {{ $post->title }}
+                        </a>
+                    </td>
+                    <td style="padding:10px;text-align:center;color:#6b7280;border:1px solid #e5e7eb !important;">
+                        {{ $post->published_at ? $post->published_at->format('H:i d/m/Y') : '—' }}
+                    </td>
+                    <td style="padding:10px;text-align:center;border:1px solid #e5e7eb !important;">
+                        {{ $post->author?->name ?: 'admin11' }}
+                    </td>
+                    <td style="padding:10px;text-align:center;border:1px solid #e5e7eb !important;">
+                        @if($post->status === 'published')
+                        <span style="display:inline-block;padding:4px 10px;background:#dcfce7;color:#166534;border-radius:4px;font-size:12px;font-weight:500;">
+                            Xuất bản
                         </span>
                         @else
-                        <span style="color:#aaa;">—</span>
+                        <span style="display:inline-block;padding:4px 10px;background:#fef3c7;color:#92400e;border-radius:4px;font-size:12px;font-weight:500;">
+                            Bản nháp
+                        </span>
                         @endif
                     </td>
-                    <td>
-                        @if($post->status === 'published')
-                        <span class="user-status active"><i></i> Đã đăng</span>
-                        @else
-                        <span class="user-status pending"><i></i> Bản nháp</span>
-                        @endif
+                    <td style="padding:10px;text-align:center;color:#6b7280;border:1px solid #e5e7eb !important;">
+                        {{ $post->views ?? 0 }}
                     </td>
-                    <td>
-                        <div class="user-actions">
-                            @if($post->status === 'published')
-                            <a href="{{ route('news.show', $post->slug) }}" target="_blank" title="Xem bài viết">
-                                <i class="fa-regular fa-eye"></i>
-                            </a>
-                            @endif
+                    <td style="padding:10px;text-align:center;color:#6b7280;border:1px solid #e5e7eb !important;">
+                        {{ $post->comments_count ?? 0 }}
+                    </td>
+                    <td style="padding:10px;text-align:center;color:#6b7280;border:1px solid #e5e7eb !important;">
+                        {{ $post->tags ? count(explode(',', $post->tags)) : 0 }}
+                    </td>
+                    <td style="padding:10px 16px;text-align:center;border:1px solid #e5e7eb !important;">
+                        <div style="display:flex;gap:6px;justify-content:center;align-items:center;">
                             @if(auth()->user()->hasPermission('news.edit'))
-                            <a href="{{ route('admin.posts.edit', $post) }}" title="Sửa">
-                                <i class="fa-regular fa-pen-to-square"></i>
+                            <a href="{{ route('admin.posts.edit', $post) }}" 
+                                style="display:inline-flex;align-items:center;gap:4px;padding:6px 12px;background:#0b7cbf;color:#fff;text-decoration:none;border-radius:4px;font-size:12px;font-weight:600;"
+                                title="Sửa">
+                                <i class="fa-regular fa-pen-to-square"></i> Sửa
                             </a>
-                            <form method="post" action="{{ route('admin.posts.destroy', $post) }}"
-                                onsubmit="return confirm('Xóa bài viết {{ addslashes($post->title) }}?')">
+                            <form method="post" action="{{ route('admin.posts.destroy', $post) }}" 
+                                onsubmit="return confirm('Xóa bài viết này?')" style="display:inline;">
                                 @csrf @method('delete')
-                                <button title="Xóa"><i class="fa-regular fa-trash-can"></i></button>
+                                <button type="submit" 
+                                    style="display:inline-flex;align-items:center;gap:4px;padding:6px 12px;background:#dc2626;color:#fff;border:0;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer;"
+                                    title="Xóa">
+                                    <i class="fa-regular fa-trash-can"></i> Xóa
+                                </button>
                             </form>
                             @endif
                         </div>
@@ -155,20 +142,24 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6">
-                        <div class="user-empty">
-                            <i class="fa-regular fa-newspaper"></i>
-                            <b>Không tìm thấy bài viết</b>
-                            <span>Hãy thay đổi điều kiện lọc hoặc viết bài mới.</span>
-                        </div>
+                    <td colspan="9" style="padding:40px;text-align:center;color:#9ca3af;border:1px solid #e5e7eb !important;">
+                        <i class="fa-regular fa-newspaper" style="font-size:48px;display:block;margin-bottom:12px;"></i>
+                        <div style="font-size:14px;">Không có bài viết nào</div>
                     </td>
                 </tr>
                 @endforelse
             </tbody>
         </table>
     </div>
+    
     @if($posts->hasPages())
-    <div class="user-pagination">{{ $posts->links() }}</div>
+    <div style="padding:16px 20px;border-top:1px solid #e5e7eb !important;display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:13px;color:#6b7280;">
+            Hiển thị {{ $posts->firstItem() ?? 0 }}–{{ $posts->lastItem() ?? 0 }} trong {{ $posts->total() }} bài viết
+        </div>
+        {{ $posts->links() }}
+    </div>
     @endif
 </section>
+
 @endsection

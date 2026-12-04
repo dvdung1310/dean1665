@@ -842,8 +842,8 @@ footer {
 
 .admin-content {
     padding: 32px;
-    max-width: 1400px;
-    margin: auto
+    max-width: 100%;
+    margin: 0
 }
 
 .admin-title {
@@ -1321,7 +1321,7 @@ nav[role=navigation] svg {
     }
 
     .admin-content {
-        padding: 18px
+        padding: 8px !important
     }
 
     .stats {
@@ -1388,9 +1388,10 @@ nav[role=navigation] svg {
     align-items: center !important;
     height: 100% !important;
     padding: 0 15px !important;
-    color: inherit !important;
+    color: #171717 !important;
     text-decoration: none !important;
     font-size: 15px !important;
+    font-weight: 500 !important;
 }
 
 .nav-dropdown > a:hover {
@@ -2087,6 +2088,87 @@ footer,
 .post-content th {
     border: 1px solid var(--line);
     padding: 10px
+}
+
+/* ===== Post form inputs ===== */
+.post-form input[type="text"],
+.post-form input[type="date"],
+.post-form input[type="datetime-local"],
+.post-form input[type="url"],
+.post-form input[type="email"],
+.post-form select,
+.post-form textarea {
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    padding: 7px 10px;
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+    background: #fff;
+    width: 100%;
+    box-sizing: border-box;
+    transition: border-color .2s;
+}
+
+.post-form input[type="text"]:focus,
+.post-form input[type="date"]:focus,
+.post-form input[type="datetime-local"]:focus,
+.post-form input[type="url"]:focus,
+.post-form input[type="email"]:focus,
+.post-form select:focus,
+.post-form textarea:focus {
+    border-color: #0b3d91;
+    box-shadow: 0 0 0 2px rgba(11,61,145,.12);
+}
+
+.post-form .post-form-row {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 0;
+    margin-bottom: 0;
+    align-items: stretch;
+    border: 1px solid #d1d5db;
+    margin-bottom: 12px;
+}
+
+.post-form .post-form-row + .post-form-row {
+    margin-top: -1px;
+}
+
+.post-form .post-form-label {
+    padding: 8px 10px;
+    background: #f9fafb;
+    border-right: 1px solid #d1d5db;
+    font-size: 13px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+}
+
+.post-form .post-form-cell {
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.post-form .post-form-cell input[type="text"],
+.post-form .post-form-cell input[type="date"],
+.post-form .post-form-cell select,
+.post-form .post-form-cell textarea {
+    border: none;
+    border-radius: 0;
+    padding: 6px 8px;
+    box-shadow: none;
+}
+
+.post-form .post-form-cell input[type="text"]:focus,
+.post-form .post-form-cell input[type="date"]:focus,
+.post-form .post-form-cell select:focus,
+.post-form .post-form-cell textarea:focus {
+    border: none;
+    box-shadow: none;
+    outline: none;
 }
 
 .post-editor-layout {

@@ -33,6 +33,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(func
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::resource('banners', \App\Http\Controllers\Admin\BannerController::class)->except('show')->middleware('permission:honors.manage');
     Route::resource('news-categories', \App\Http\Controllers\Admin\NewsCategoryController::class)->except('show')->middleware('permission:news.create,news.edit');
+    Route::resource('tags', \App\Http\Controllers\Admin\TagController::class)->except('show')->middleware('permission:news.create,news.edit');
     Route::resource('gallery-categories', \App\Http\Controllers\Admin\GalleryCategoryController::class)->except('show')->middleware('permission:honors.manage');
     Route::get('gallery-categories/{galleryCategory}/items', [\App\Http\Controllers\Admin\GalleryItemController::class, 'index'])->name('gallery-categories.items.index')->middleware('permission:honors.manage');
     Route::get('gallery-categories/{galleryCategory}/items/create', [\App\Http\Controllers\Admin\GalleryItemController::class, 'create'])->name('gallery-categories.items.create')->middleware('permission:honors.manage');

@@ -22,23 +22,32 @@ class MediaController extends Controller
     public function store(Request $r) { $r->validate(['files'=>'required','files.*'=>'image|max:5120','alt_text'=>'nullable|max:180']); foreach($r->file('files') as $file){$name=Str::uuid().'.'.$file->extension();$path=$file->storeAs('media/'.date('Y/m'),$name,'uploads');Media::create(['name'=>pathinfo($file->getClientOriginalName(),PATHINFO_FILENAME),'file_name'=>$file->getClientOriginalName(),'path'=>$path,'disk'=>'uploads','mime_type'=>$file->getMimeType(),'size'=>$file->getSize(),'alt_text'=>$r->alt_text]);} return back()->with('success','Đã tải ảnh lên thư viện.'); }
     public function upload(Request $request)
     {
-        // Cho phép cả image, video, và pdf
+        // Cho phép cả image, video, pdf, word, excel
         $request->validate([
-            'upload'   => 'required|max:102400', // 100MB max
+            'upload'   => 'required|file|mimes:jpg,jpeg,png,gif,webp,svg,mp4,mov,avi,webm,mkv,pdf,doc,docx,xls,xlsx|max:512000', // 500MB max
             'alt_text' => 'nullable|max:180',
-            'type'     => 'nullable|in:image,video,pdf',
+            'type'     => 'nullable|in:image,video,pdf,document',
         ]);
         $file = $request->file('upload');
         $mime = $file->getMimeType();
-        // Kiểm tra loại file hợp lệ
-        $allowed = [
-            'image/'  => ['jpg','jpeg','png','gif','webp','svg'],
-            'video/'  => ['mp4','mov','avi','webm','mkv'],
-            'application/pdf' => ['pdf'],
-        ];
-        $isAllowed = str_starts_with($mime, 'image/') || str_starts_with($mime, 'video/') || $mime === 'application/pdf';
+        
+        // Kiểm tra loại file hợp lệ (image, video, pdf, word, excel)
+        $isImage = str_starts_with($mime, 'image/');
+        $isVideo = str_starts_with($mime, 'video/');
+        $isPDF = $mime === 'application/pdf';
+        $isWord = in_array($mime, [
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ]);
+        $isExcel = in_array($mime, [
+            'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        ]);
+        
+        $isAllowed = $isImage || $isVideo || $isPDF || $isWord || $isExcel;
+        
         if (! $isAllowed) {
-            return response()->json(['message' => 'Chỉ chấp nhận file ảnh, video, hoặc PDF.'], 422);
+            return response()->json(['message' => 'Chỉ chấp nhận file ảnh, video, PDF, Word, hoặc Excel.'], 422);
         }
         $name = Str::uuid() . '.' . $file->extension();
         $path = $file->storeAs('media/' . date('Y/m'), $name, 'uploads');
@@ -60,6 +69,7 @@ class MediaController extends Controller
                 'url'       => $media->url,
                 'mime_type' => $media->mime_type,
                 'alt_text'  => $media->alt_text,
+                'size'      => $media->size,
             ],
         ]);
     }

@@ -32,16 +32,37 @@
 <div class="container" style="display:grid;grid-template-columns:1fr 380px;gap:30px;margin:30px auto;align-items:start;">
     
     {{-- Cột trái: Nội dung bài viết --}}
-    <article class="post-detail" style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:40px;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
-        <header><span class="eyebrow">Kiến thức &amp; Tin tức</span><h1>{{ $post->title }}</h1><p class="post-lead">{{ $post->excerpt }}</p><div class="post-meta"><span>{{ $post->published_at->format('d/m/Y') }}</span><span>Người đăng: {{ $post->author?->name ?: 'Dean1665' }}</span></div></header>
-        @if($post->featuredImage)<figure><img src="{{ $post->featuredImage->url }}" alt="{{ $post->featuredImage->alt_text ?: $post->title }}"></figure>@endif
+    <article class="post-detail" style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:0px 40px 40px 40px;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+        {{-- Header: Tiêu đề + Meta --}}
+        <header>
+            <h1 style="font-size:28px;font-weight:700;line-height:1.3;color:#1a1a1a;margin:0 0 16px 0;text-transform:uppercase; text-align: left;">
+                {{ $post->title }}
+            </h1>
+            <div style="display:flex;align-items:center;gap:24px;font-size:14px;color:#6b7280;margin-top:12px;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <i class="fa-regular fa-calendar" style="color:#F37322;"></i>
+                    <span>{{ $post->published_at ? ($post->published_at->format('l') === 'Thursday' ? 'Thứ sáu' : 'Thứ ' . ($post->published_at->dayOfWeek + 1)) . ' - ' . $post->published_at->format('d/m/Y H:i') : 'Chưa đăng' }}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <i class="fa-regular fa-eye" style="color:#F37322;"></i>
+                    <span>{{ number_format($post->views ?? 0) }} lượt xem</span>
+                </div>
+            </div>
+        </header>
+
+        @if($post->excerpt)
+        <p style="font-size:15px;line-height:1.6;color:#4b5563;margin:0 0 24px 0;font-style:italic;padding:16px 20px;background:#f9fafb;border-left:4px solid #F37322;border-radius:4px;">
+            {{ $post->excerpt }}
+        </p>
+        @endif
+
         <nav class="post-toc" id="post-toc" aria-label="Mục lục bài viết" hidden><h2>Mục lục bài viết</h2><ol></ol></nav>
         <div class="post-content ck-content" id="post-content-detail">{!! $post->content !!}</div>
         
         {{-- Video nhúng từ link --}}
         @if($post->video_embed_url)
         <section class="post-embed-video" style="margin:40px 0;">
-            <h2 style="font-size:20px;font-weight:700;color:#1a1a1a;margin:0 0 20px;padding-bottom:12px;border-bottom:3px solid #F37322;">🎥 Video liên quan</h2>
+            <h2 style="font-size:20px;font-weight:700;color:#1a1a1a;margin:0 0 20px;padding-bottom:12px;border-bottom:3px solid #F37322;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-video" style="color:#F37322;"></i> Video liên quan</h2>
             <div style="position:relative;width:100%;padding-bottom:56.25%;background:#000;border-radius:8px;overflow:hidden;">
                 <iframe src="{{ $post->video_embed_url }}" 
                         style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" 
@@ -62,7 +83,7 @@
             {{-- Ảnh đính kèm --}}
             @if($images->count())
             <section class="post-attachments-images" style="margin:40px 0;">
-                <h2 style="font-size:20px;font-weight:700;color:#1a1a1a;margin:0 0 20px;padding-bottom:12px;border-bottom:3px solid #F37322;">📷 Hình ảnh đính kèm</h2>
+                <h2 style="font-size:20px;font-weight:700;color:#1a1a1a;margin:0 0 20px;padding-bottom:12px;border-bottom:3px solid #F37322;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-image" style="color:#F37322;"></i> Hình ảnh đính kèm</h2>
                 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;">
                     @foreach($images as $image)
                     <a href="{{ $image->url }}" target="_blank" style="display:block;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;transition:transform .2s,box-shadow .2s;">
@@ -99,7 +120,7 @@
             {{-- PDF đính kèm --}}
             @if($pdfs->count())
             <section class="post-attachments-pdfs" style="margin:40px 0;">
-                <h2 style="font-size:20px;font-weight:700;color:#1a1a1a;margin:0 0 20px;padding-bottom:12px;border-bottom:3px solid #F37322;">📄 Tài liệu đính kèm</h2>
+                <h2 style="font-size:20px;font-weight:700;color:#1a1a1a;margin:0 0 20px;padding-bottom:12px;border-bottom:3px solid #F37322;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-file-pdf" style="color:#F37322;"></i> Tài liệu đính kèm</h2>
                 <div style="display:grid;gap:16px;">
                     @foreach($pdfs as $pdf)
                     <div style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;background:#fff;">
@@ -116,6 +137,38 @@
                 </div>
             </section>
             @endif
+        @endif
+
+        {{-- Mọi thông tin vui lòng liên hệ --}}
+        @if($post->contact_fanpage || $post->contact_email)
+        <section style="margin:40px 0;padding:24px;background:#fff8f3;border:1px solid #f0ded2;border-left:4px solid #F37322;border-radius:8px;">
+            <h3 style="font-size:16px;font-weight:700;color:#1a1a1a;margin:0 0 16px 0;">
+                Mọi thông tin vui lòng liên hệ:
+            </h3>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+                @if($post->contact_fanpage)
+                <div style="display:flex;align-items: center;gap:10px;">
+                    <i class="fa-solid fa-thumbs-up" style="color:#1877f2;font-size:18px;margin-top:2px;"></i>
+                    <div>
+                        <strong style="font-size:14px;color:#1f2937;">Inbox fanpage:</strong>
+                        <span style="font-size:14px;color:#4b5563;margin-left:6px;">{{ $post->contact_fanpage }}</span>
+                    </div>
+                </div>
+                @endif
+                
+                @if($post->contact_email)
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <i class="fa-solid fa-envelope" style="color:#ea4335;font-size:18px;margin-top:2px;"></i>
+                    <div>
+                        <strong style="font-size:14px;color:#1f2937;">Email:</strong>
+                        <a href="mailto:{{ $post->contact_email }}" style="font-size:14px;color:#0066cc;margin-left:6px;text-decoration:none;">
+                            {{ $post->contact_email }}
+                        </a>
+                    </div>
+                </div>
+                @endif
+            </div>
+        </section>
         @endif
     </article>
 
@@ -155,7 +208,6 @@
     </aside>
 
 </div>
-@if($related->count())<section class="section cream"><div class="container"><div class="section-head"><div><span class="eyebrow">Có thể bạn quan tâm</span><h2>Bài viết mới</h2></div></div><div class="article-grid">@foreach($related as $item)<article class="article-card"><a class="article-image" href="{{ route('news.show',$item->slug) }}">@if($item->featuredImage)<img src="{{ $item->featuredImage->url }}">@else<span>🌱</span>@endif</a><div><small>{{ $item->published_at->format('d.m.Y') }}</small><h3><a href="{{ route('news.show',$item->slug) }}">{{ $item->title }}</a></h3><a class="read-more" href="{{ route('news.show',$item->slug) }}">Xem chi tiết →</a></div></article>@endforeach</div></div></section>@endif
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const content = document.getElementById('post-content-detail');
