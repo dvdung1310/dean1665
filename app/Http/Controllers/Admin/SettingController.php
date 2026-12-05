@@ -14,7 +14,7 @@ class SettingController extends Controller
     {
         $settings=Setting::all()->mapWithKeys(fn($item)=>[$item->key=>$item->readableValue()])->all();
         $menuItems=json_decode($settings['menu.items']??'',true);
-        if(!is_array($menuItems))$menuItems=$this->defaultMenuItems();
+        if(!is_array($menuItems) || $menuItems === [])$menuItems=$this->defaultMenuItems();
         $menuItems=collect($menuItems)->reject(fn($item)=>($item['id']??null)==='judging')->map(function($item){if(str_starts_with($item['id']??'','judging_competition_')){if(($item['parent_id']??null)==='judging'&&!str_starts_with($item['label']??'','Chấm thi'))$item['label']='Chấm thi - '.$item['label'];$item['parent_id']=null;}return $item;})->values()->all();
         $excludedIds=collect(json_decode($settings['menu.excluded_judge_competitions']??'[]',true) ?: []);
         $existingIds=collect($menuItems)->pluck('id');foreach($this->competitionJudgeMenuItems() as $item)if(!$existingIds->contains($item['id'])&&!$excludedIds->contains($item['id']))$menuItems[]=$item;
@@ -26,7 +26,12 @@ class SettingController extends Controller
             'site_name'=>'required|max:150','favicon_image_id'=>'nullable|exists:media,id','header_left_logo_image_id'=>'nullable|exists:media,id','header_right_logo_image_id'=>'nullable|exists:media,id','seo.*.title'=>'nullable|max:180','seo.*.description'=>'nullable|max:320','seo.*.image_id'=>'nullable|exists:media,id',
             'intro.title'=>'nullable|max:180','intro.content'=>'nullable|max:3000','intro.media_type'=>'nullable|in:image,video','intro.image_id'=>'nullable|exists:media,id','intro.video_url'=>'nullable|url|max:500','intro.button_text'=>'nullable|max:80','intro.button_url'=>'nullable|max:500',
             'smtp.host'=>'nullable|max:180','smtp.port'=>'nullable|integer|min:1|max:65535','smtp.username'=>'nullable|max:180','smtp.password'=>'nullable|max:500','smtp.encryption'=>'nullable|in:tls,ssl,none','smtp.from_address'=>'nullable|email|max:180','smtp.from_name'=>'nullable|max:180',
-            'menu.*.label'=>'nullable|max:80','menu.*.enabled'=>'nullable|boolean',
+            'menu_items'=>['required','array','min:1'],
+            'menu_items.*.id'=>['required','string','max:100','distinct'],
+            'menu_items.*.label'=>['required','string','max:80'],
+            'menu_items.*.url'=>['nullable','string','max:500'],
+            'menu_items.*.parent_id'=>['nullable','string','max:100'],
+            'menu_items.*.enabled'=>['required','boolean'],
             'contact.address'=>'nullable|max:255','contact.phone'=>'nullable|max:50','contact.email'=>'nullable|email|max:150','contact.map_embed'=>'nullable|max:2000','contact.description'=>'nullable|max:1000',
         ]);
         Setting::put('general','site.name',$data['site_name']);
@@ -37,7 +42,7 @@ class SettingController extends Controller
         foreach(['home','news','contact'] as $page){foreach(['title','description','image_id'] as $field)Setting::put('seo',"seo.$page.$field",data_get($data,"seo.$page.$field"));}
         foreach(['host','port','username','encryption','from_address','from_name'] as $field)Setting::put('smtp',"smtp.$field",data_get($data,"smtp.$field"));
         if (filled(data_get($data, 'smtp.password'))) Setting::put('smtp','smtp.password',data_get($data,'smtp.password'),true);
-        $menuItems=collect($data['menu_items']??[])->values()->map(function($item,$index){
+        $menuItems=collect($data['menu_items'])->values()->map(function($item,$index){
             return ['id'=>$item['id'],'label'=>trim($item['label']),'url'=>trim($item['url']??''),'parent_id'=>$item['parent_id']?:null,'enabled'=>(bool)($item['enabled']??false),'order'=>$index];
         });
         $ids=$menuItems->pluck('id');
@@ -54,15 +59,16 @@ class SettingController extends Controller
 
     private function defaultMenuItems(): array
     {
-        return array_merge([
+        return [
             ['id'=>'home','label'=>'Trang chủ','url'=>'/','parent_id'=>null,'enabled'=>true,'order'=>0],
             ['id'=>'about','label'=>'Giới thiệu','url'=>'/gioi-thieu','parent_id'=>null,'enabled'=>true,'order'=>1],
-            ['id'=>'news','label'=>'Tin tức','url'=>'/tin-tuc-su-kien','parent_id'=>null,'enabled'=>true,'order'=>2],
-            ['id'=>'contact','label'=>'Liên hệ','url'=>'/lien-he','parent_id'=>null,'enabled'=>true,'order'=>3],
-            ['id'=>'submissions','label'=>'Nộp bài','url'=>'/nop-bai','parent_id'=>null,'enabled'=>true,'order'=>4],
-            ['id'=>'policy','label'=>'Chính sách','url'=>'/chinh-sach','parent_id'=>null,'enabled'=>true,'order'=>5],
-            ['id'=>'account','label'=>'Tài khoản','url'=>'/tai-khoan','parent_id'=>null,'enabled'=>true,'order'=>6],
-        ],$this->competitionJudgeMenuItems());
+            ['id'=>'honors','label'=>'Vinh danh','url'=>'/vinh-danh','parent_id'=>null,'enabled'=>true,'order'=>2],
+            ['id'=>'news','label'=>'Tin tức','url'=>'/tin-tuc-su-kien','parent_id'=>null,'enabled'=>true,'order'=>3],
+            ['id'=>'contact','label'=>'Liên hệ','url'=>'/lien-he','parent_id'=>null,'enabled'=>true,'order'=>4],
+            ['id'=>'submissions','label'=>'Nộp bài','url'=>'/nop-bai','parent_id'=>null,'enabled'=>true,'order'=>5],
+            ['id'=>'policy','label'=>'Chính sách','url'=>'/chinh-sach','parent_id'=>null,'enabled'=>true,'order'=>6],
+            ['id'=>'account','label'=>'Tài khoản','url'=>'/tai-khoan','parent_id'=>null,'enabled'=>true,'order'=>7],
+        ];
     }
     private function competitionJudgeMenuItems(): array
     {
