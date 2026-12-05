@@ -1,5 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Dean1665')
+@section('body_class','home-background-body')
 @section('content')
 
 @if($banners->isNotEmpty())

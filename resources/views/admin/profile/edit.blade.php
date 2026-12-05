@@ -17,8 +17,8 @@
         <div class="profile-card-heading"><span><i class="fa-solid fa-lock"></i></span><div><h2>Đổi mật khẩu</h2><p>Để trống cả ba ô nếu không muốn thay đổi mật khẩu.</p></div></div>
         <div class="profile-grid">
             <label class="span-2">Mật khẩu hiện tại<input type="password" name="current_password" autocomplete="current-password"></label>
-            <label>Mật khẩu mới<input type="password" name="password" autocomplete="new-password" minlength="8"></label>
-            <label>Xác nhận mật khẩu mới<input type="password" name="password_confirmation" autocomplete="new-password" minlength="8"></label>
+            <label>Mật khẩu mới<input type="password" name="password" autocomplete="new-password" minlength="12"><small>Tối thiểu 12 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</small></label>
+            <label>Xác nhận mật khẩu mới<input type="password" name="password_confirmation" autocomplete="new-password" minlength="12"></label>
         </div>
     </section>
 

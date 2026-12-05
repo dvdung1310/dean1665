@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'openai' => [
+        'key' => env('OPENAI_API_KEY'),
+        'model' => env('OPENAI_CHAT_MODEL', 'gpt-4.1-mini'),
+    ],
     'payos' => [
         'client_id' => env('PAYOS_CLIENT_ID'),
         'api_key' => env('PAYOS_API_KEY'),

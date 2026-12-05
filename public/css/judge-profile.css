@@ -1,0 +1,49 @@
+.judge-account-link {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 9px;
+    border: 1px solid #c7d5e6 !important;
+    border-radius: 6px !important;
+    color: #0b3d91;
+    background: #f7faff;
+}
+.judge-account-link span { display: grid; min-width: 0; }
+.judge-account-link b, .judge-account-link small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.judge-account-link b { font-size: 12px; }
+.judge-account-link small { max-width: min(220px, 52vw); color: #475467; font-size: 11px; }
+.judge-account-link:hover, .judge-account-link[aria-current="page"] { background: #eaf2ff; }
+
+.judge-profile {
+    max-width: 680px;
+    padding: clamp(14px, 3vw, 22px);
+    border: 1px solid #c7d5e6 !important;
+    border-radius: 10px !important;
+    background: #fff;
+}
+.judge-profile h1 { margin: 0 0 14px; color: #172b4d; font-size: 22px; font-weight: 800; }
+.judge-profile fieldset { min-width: 0; margin: 0 0 12px; padding: 12px; border: 1px solid #dbe3ed !important; border-radius: 7px !important; }
+.judge-profile legend { padding-inline: 5px; color: #172b4d; font-size: 14px; font-weight: 800; }
+.judge-profile p { margin: 0 0 10px; color: #475467; font-size: 13px; }
+.judge-profile__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.judge-profile fieldset > label + .judge-profile__fields { margin-top: 10px; }
+.judge-profile label { display: grid; gap: 4px; color: #344054; font-size: 13px; font-weight: 700; }
+.judge-profile input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    padding: 7px 9px;
+    border: 1px solid #c7d5e6 !important;
+    border-radius: 6px !important;
+    font: inherit;
+    font-weight: 500;
+}
+.judge-profile__save { padding: 8px 13px; border: 0; border-radius: 6px !important; background: #0b3d91; color: #fff; font-weight: 700; cursor: pointer; }
+.judge-profile__save:hover { background: #082e70; }
+.judge-profile :is(input, button):focus-visible, .judge-account-link:focus-visible { outline: 2px solid #0b3d91; outline-offset: 2px; }
+
+@media (max-width: 560px) {
+    .judge-profile__fields { grid-template-columns: 1fr; }
+}

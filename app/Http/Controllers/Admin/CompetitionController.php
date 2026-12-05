@@ -2,19 +2,24 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\ProjectMentors;
+use App\Support\SubmissionFiles;
+
 use App\Http\Controllers\Controller;
 use App\Models\{Competition, Media};
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use App\Services\CompetitionTableManager;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\{DB,Storage};
+use PhpOffice\PhpSpreadsheet\{Spreadsheet,Style\Alignment,Style\Border,Style\Fill};
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class CompetitionController extends Controller
 {
     public function index(Request $request)
     {
-        $competitions=Competition::with('image')->withCount(['categories','audiences'])->latest()->paginate(15);
+        $competitions=Competition::visibleTo($request->user())->with('image')->withCount(['categories','audiences'])->latest()->paginate(15);
         return view('admin.competitions.index',compact('competitions'));
     }
     public function create() { return $this->form(new Competition); }
@@ -23,11 +28,352 @@ class CompetitionController extends Controller
         $competition=Competition::create($this->data($request));
         try { $tables->provision($competition); }
         catch (\Throwable $exception) { $competition->delete(); throw $exception; }
-        return redirect()->route('admin.competitions.show',$competition)->with('success','Đã tạo cuộc thi mới.');
+        \App\Support\CompetitionProvinces::seed($competition);
+        $redirect = $request->user()->canOpenCompetitionSection($competition, 'configuration')
+            ? redirect()->route('admin.competitions.show', $competition)
+            : redirect()->route('admin.competitions.index');
+
+        return $redirect->with('success','Đã tạo cuộc thi mới.');
     }
-    public function show(Competition $competition)
+    public function show(Competition $competition, CompetitionTableManager $tables)
     {
-        return view('admin.competitions.show',['competition'=>$competition->load(['image','categories','audiences'])]);
+        $rounds=DB::table($tables->table($competition,'rounds'))->orderBy('sort_order')->orderBy('id')->get();
+        $competition->load(['image','categories','audiences','institutions']);
+        $institutions = $competition->institutionsByName();
+        $provinces=$competition->institutions->filter(fn($item)=>$item->isProvince())->sortBy('name');
+        $schoolsByProvince=$competition->institutions->whereNotNull('parent_id')->groupBy('parent_id');
+        $unlinkedSchools=$competition->institutions->filter(fn($item)=>!$item->isProvince()&&$item->parent_id===null);
+
+        return view('admin.competitions.show', compact('competition', 'rounds', 'institutions','provinces','schoolsByProvince','unlinkedSchools'));
+    }
+    public function storeRound(Request $request, Competition $competition, CompetitionTableManager $tables)
+    {
+        $data=$request->validate(['name'=>'required|string|max:150']);
+        $table=$tables->table($competition,'rounds');$data['sort_order']=(int)DB::table($table)->max('sort_order')+1;$data['status']='draft';$data['criteria']=json_encode([]);$data['settings']=json_encode([]);$data['created_at']=now();$data['updated_at']=now();DB::table($table)->insert($data);
+        return back()->with('success','Đã thêm vòng thi.');
+    }
+    public function destroyRound(Competition $competition, int $round, CompetitionTableManager $tables)
+    {
+        $table=$tables->table($competition,'rounds');$item=DB::table($table)->where('id',$round)->first();abort_unless($item,404);
+        abort_if(in_array($item->name,CompetitionTableManager::DEFAULT_ROUNDS,true),422,'Không thể xóa vòng thi mặc định.');
+        DB::table($table)->where('id',$round)->delete();
+        return back()->with('success','Đã xóa vòng thi.');
+    }
+    public function projects(Request $request, Competition $competition, CompetitionTableManager $tables)
+    {
+        $projectsTable=$tables->table($competition,'projects');
+        abort_unless(\Schema::hasTable($projectsTable),404);
+        $filters=$request->validate([
+            'q'=>['nullable','string','max:200'],
+            'category_id'=>['nullable','integer'],
+            'audience_id'=>['nullable','integer'],
+            'institution_id'=>['nullable','integer'],
+            'province_id'=>['nullable','integer'],
+            'current_round_id'=>['nullable','integer'],
+            'status'=>['nullable',Rule::in(['draft','submitted','reviewed'])],
+            'per_page'=>['nullable','integer',Rule::in([20,50,100,200,300,400,500])],
+        ]);
+        $query=DB::table($projectsTable);
+        if(filled($filters['q']??null)){
+            $keyword=trim($filters['q']);
+            $query->where(fn($q)=>$q->where('title','like','%'.$keyword.'%')->orWhere('code','like','%'.$keyword.'%'));
+        }
+        if(filled($filters['category_id']??null))$query->where('category_id',(int)$filters['category_id']);
+        if(filled($filters['audience_id']??null))$query->where('audience_id',(int)$filters['audience_id']);
+        $this->filterProjectsByInstitution($query, $competition, $filters);
+        if(filled($filters['current_round_id']??null))$query->where('current_round_id',(int)$filters['current_round_id']);
+        if(filled($filters['status']??null))$query->where('status',$filters['status']);
+        $perPage=(int)($filters['per_page']??20);
+        $scoresTable=$tables->table($competition,'scores');
+        $projects=$query->select($projectsTable.'.*')->selectSub(DB::table($scoresTable)->selectRaw('AVG(total_score)')->whereColumn('project_id',$projectsTable.'.id'),'average_score')->latest('submitted_at')->latest('id')->paginate($perPage)->withQueryString();
+        $projects->getCollection()->transform(function ($project) {
+            $project->data=json_decode($project->data ?: '{}',true) ?: [];
+            return $project;
+        });
+        $categories=$competition->categories()->pluck('name','id');
+        $audiences=$competition->audiences;
+        $institutions=$competition->institutionsByName();
+        $provinces=$competition->provinces;
+        $statuses=collect(['draft','submitted','reviewed']);
+        $rounds=DB::table($tables->table($competition,'rounds'))->orderBy('sort_order')->orderBy('id')->get();
+        $roundScores=DB::table($scoresTable)->selectRaw('project_id, round_id, AVG(total_score) as score')->whereIn('project_id',$projects->pluck('id'))->groupBy('project_id','round_id')->get()->groupBy('project_id')->map(fn($items)=>$items->pluck('score','round_id'));
+        $semifinalId = $rounds->firstWhere('name', 'Vòng bán kết')?->id;
+        $scoreWarnings = collect();
+        if ($semifinalId !== null) {
+            $scoreWarnings = DB::table($scoresTable.' as scores')
+                ->join($tables->table($competition, 'project_judge').' as assignments', function ($join) {
+                    $join->on('scores.project_id', '=', 'assignments.project_id')
+                        ->on('scores.judge_id', '=', 'assignments.judge_id');
+                })
+                ->where('scores.round_id', $semifinalId)
+                ->whereIntegerInRaw('scores.project_id', $projects->pluck('id'))
+                ->groupBy('scores.project_id')
+                ->havingRaw('MAX(scores.total_score) - MIN(scores.total_score) >= ?', [20])
+                ->pluck('scores.project_id')
+                ->flip();
+        }
+        return view('admin.competitions.projects.index',compact('competition','projects','categories','audiences','institutions','provinces','statuses','filters','perPage','rounds','roundScores','scoreWarnings'));
+    }
+
+    private function filterProjectsByInstitution(\Illuminate\Database\Query\Builder $query, Competition $competition, array $filters): void
+    {
+        $institutionId = $filters['institution_id'] ?? null;
+        $provinceId=$filters['province_id']??null;
+        if($provinceId){
+            abort_unless($competition->provinces()->whereKey($provinceId)->exists(),422);
+            $childIds=$competition->institutions()->where('parent_id',$provinceId)->pluck('id');
+            $query->where(function($q)use($provinceId,$childIds){
+                $q->where('data->province->id',(int)$provinceId)
+                    ->orWhere('data->institution->id',(int)$provinceId);
+                if($childIds->isNotEmpty())$q->orWhereIn('data->institution->id',$childIds);
+            });
+        }
+        if($institutionId){
+            abort_unless($competition->institutions()->whereKey($institutionId)->exists(), 422);
+            $query->where('data->institution->id', (int) $institutionId);
+        }
+    }
+    public function showProject(Competition $competition, int $project, CompetitionTableManager $tables)
+    {
+        $item=$this->findProject($competition,$project,$tables);
+        $item->data=json_decode($item->data ?: '{}',true) ?: [];
+        $members=DB::table($tables->table($competition,'members'))->where('project_id',$project)->orderBy('id')->get();
+        $documents=DB::table($tables->table($competition,'documents'))->where('project_id',$project)->orderBy('id')->get();
+        $category=$competition->categories()->find($item->category_id);$audience=$competition->audiences()->find($item->audience_id);
+        return view('admin.competitions.projects.show',compact('competition','item','members','documents','category','audience'));
+    }
+    public function exportProjects(Request $request,Competition $competition,CompetitionTableManager $tables)
+    {
+        $filters=$request->validate(['q'=>['nullable','string','max:200'],'category_id'=>['nullable','integer'],'audience_id'=>['nullable','integer'],'institution_id'=>['nullable','integer'],'province_id'=>['nullable','integer'],'current_round_id'=>['nullable','integer'],'status'=>['nullable',Rule::in(['draft','submitted','reviewed'])]]);
+        $projectsTable=$tables->table($competition,'projects');$query=DB::table($projectsTable);
+        if(filled($filters['q']??null)){$keyword=trim($filters['q']);$query->where(fn($builder)=>$builder->where('title','like','%'.$keyword.'%')->orWhere('code','like','%'.$keyword.'%'));}
+        foreach(['category_id','audience_id','current_round_id'] as $field)if(filled($filters[$field]??null))$query->where($field,(int)$filters[$field]);
+        $this->filterProjectsByInstitution($query, $competition, $filters);
+        if(filled($filters['status']??null))$query->where('status',$filters['status']);
+        $projects=$query->orderBy('id')->get()->map(function($project){$project->data=json_decode($project->data ?: '{}',true) ?: [];return $project;});
+        $projectIds=$projects->pluck('id');$categories=$competition->categories()->pluck('name','id');$audiences=$competition->audiences()->pluck('name','id');$documents=DB::table($tables->table($competition,'documents'))->whereIn('project_id',$projectIds)->get()->groupBy('project_id');$semifinalId=DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->value('id');$scores=DB::table($tables->table($competition,'scores'))->whereIn('project_id',$projectIds)->when($semifinalId,fn($builder)=>$builder->where('round_id',$semifinalId))->get();$scoreMap=$scores->keyBy(fn($score)=>$score->project_id.'_'.$score->judge_id);$averageScores=$scores->groupBy('project_id')->map(fn($items)=>$items->avg('total_score'));
+        $assignedJudgeIds=DB::table($tables->table($competition,'project_judge'))->whereIn('project_id',$projectIds)->distinct()->pluck('judge_id');
+        $judges=DB::table($tables->table($competition,'judges'))->whereIn('id',$assignedJudgeIds->merge($scores->pluck('judge_id'))->unique())->orderBy('name')->get();
+        $firstMentorColumn = 15 + $judges->count() * 3;
+        $lastColumnIndex = $firstMentorColumn + ProjectMentors::LIMIT * 3 - 1;
+        $book=new Spreadsheet();$sheet=$book->getActiveSheet();$sheet->setTitle('Danh sách dự án');$sheet->setShowGridlines(true);$sheet->mergeCells('A1:'.\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($lastColumnIndex).'1');$sheet->setCellValue('A1','Danh sách dự án '.$competition->name);
+        $groups=[['A2:A3','STT'],['B2:B3','Tên dự án'],['C2:C3','Lĩnh vực'],['D2:D3','Đối tượng'],['E2:H2','Cán bộ nộp bài'],['I2:L2','Trưởng nhóm'],['M2:M3','File tài liệu'],['N2:N3','Điểm TB']];foreach($groups as [$range,$label]){$sheet->mergeCells($range);$sheet->setCellValue(explode(':',$range)[0],$label);}foreach(['E'=>'Họ tên','F'=>'Email','G'=>'Chức vụ','H'=>'Đơn vị','I'=>'Họ tên','J'=>'SĐT','K'=>'Email','L'=>'Lớp'] as $column=>$label)$sheet->setCellValue($column.'3',$label);
+        $column=15;foreach($judges as $judge){$start=\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column);$end=\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column+2);$sheet->mergeCells($start.'2:'.$end.'2');$sheet->setCellValue($start.'2','Người chấm');$sheet->setCellValue($start.'3','Tên');$sheet->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column+1).'3','Email');$sheet->setCellValue($end.'3','Điểm');$column+=3;}
+        $row=4;foreach($projects as $index=>$project){$officer=$project->data['officer']??[];$leader=$project->data['leader']??[];$values=[$index+1,$project->title,$categories[$project->category_id]??'',$audiences[$project->audience_id]??'',$officer['name']??'',$officer['email']??'',$officer['position']??'',$officer['unit']??'',$leader['name']??'',$leader['phone']??'',$leader['email']??'',$leader['class']??'',collect($documents[$project->id]??[])->pluck('name')->implode(', '),$averageScores[$project->id]??null];$col=1;foreach($values as $value)$sheet->setCellValue([$col++,$row],$value);foreach($judges as $judge){$score=$scoreMap[$project->id.'_'.$judge->id]??null;$sheet->setCellValue([$col++,$row],$judge->name);$sheet->setCellValue([$col++,$row],$judge->email);$sheet->setCellValue([$col++,$row],$score?->total_score);}$row++;}
+        for ($index = 0; $index < ProjectMentors::LIMIT; $index++) {
+            $column = $firstMentorColumn + $index * 3;
+            $sheet->mergeCells([$column, 2, $column + 2, 2]);
+            $sheet->setCellValue([$column, 2], 'Người hướng dẫn '.($index + 1));
+            foreach (['Họ và tên', 'Đơn vị công tác', 'Vai trò hướng dẫn'] as $offset => $label) {
+                $sheet->setCellValue([$column + $offset, 3], $label);
+                $sheet->getColumnDimensionByColumn($column + $offset)->setWidth(24);
+            }
+        }
+        foreach ($projects as $index => $project) {
+            foreach ($project->data['mentors'] ?? [] as $mentorIndex => $mentor) {
+                $column = $firstMentorColumn + $mentorIndex * 3;
+                foreach (['name', 'unit', 'role'] as $offset => $field) {
+                    $sheet->setCellValueExplicit(
+                        [$column + $offset, $index + 4],
+                        $mentor[$field],
+                        \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING,
+                    );
+                }
+            }
+        }
+        $lastColumn=\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($lastColumnIndex);$sheet->getStyle("A1:{$lastColumn}1")->applyFromArray(['font'=>['bold'=>true,'size'=>14],'alignment'=>['horizontal'=>Alignment::HORIZONTAL_CENTER]]);$sheet->getStyle("A2:{$lastColumn}3")->applyFromArray(['font'=>['bold'=>true,'color'=>['rgb'=>'FFFFFF']],'fill'=>['fillType'=>Fill::FILL_SOLID,'startColor'=>['rgb'=>'0563C1']],'alignment'=>['horizontal'=>Alignment::HORIZONTAL_CENTER,'vertical'=>Alignment::VERTICAL_CENTER,'wrapText'=>true],'borders'=>['allBorders'=>['borderStyle'=>Border::BORDER_THIN,'color'=>['rgb'=>'1F1F1F']]]]);$lastDataRow=max(4,$row-1);$sheet->getStyle("A4:{$lastColumn}{$lastDataRow}")->applyFromArray(['alignment'=>['vertical'=>Alignment::VERTICAL_CENTER,'wrapText'=>true],'borders'=>['allBorders'=>['borderStyle'=>Border::BORDER_THIN,'color'=>['rgb'=>'808080']]]]);$sheet->freezePane('A4');$sheet->getStyle('N4:N'.$lastDataRow)->getNumberFormat()->setFormatCode('0.00');foreach($judges as $index=>$judge){$scoreColumn=\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(17+$index*3);$sheet->getStyle($scoreColumn.'4:'.$scoreColumn.$lastDataRow)->getNumberFormat()->setFormatCode('0.00');}foreach(range(1,14+$judges->count()*3) as $index)$sheet->getColumnDimension(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index))->setWidth(in_array($index,[2,13])?28:(in_array($index,[6,11])?24:16));$sheet->getRowDimension(1)->setRowHeight(24);$sheet->getRowDimension(2)->setRowHeight(22);$sheet->getRowDimension(3)->setRowHeight(22);
+        $filename='danh-sach-du-an-'.$competition->slug.'-'.now()->format('Ymd-His').'.xlsx';$path=storage_path('app/'.$filename);(new Xlsx($book))->save($path);$book->disconnectWorksheets();return response()->download($path,$filename)->deleteFileAfterSend(true);
+    }
+    public function editProject(Competition $competition, int $project, CompetitionTableManager $tables)
+    {
+        $item=$this->findProject($competition,$project,$tables);$item->data=json_decode($item->data ?: '{}',true) ?: [];
+        if(empty($item->data['province'])&&!empty($item->data['institution']['id'])){
+            $linked=$competition->institutions()->find($item->data['institution']['id']);
+            $province=$linked?->isProvince()?$linked:$competition->provinces()->find($linked?->parent_id);
+            $item->data['province']=$province?->only(['id','name']);
+        }
+        $members=DB::table($tables->table($competition,'members'))->where('project_id',$project)->where('role','member')->orderBy('id')->get()->map(function($member){$member->data=json_decode($member->data ?: '{}',true) ?: [];return $member;});
+        $documents=DB::table($tables->table($competition,'documents'))->where('project_id',$project)->orderBy('id')->get();$rounds=DB::table($tables->table($competition,'rounds'))->orderBy('sort_order')->get();
+        return view('admin.competitions.projects.edit',compact('competition','item','members','documents','rounds')+['categories'=>$competition->categories,'audiences'=>$competition->audiences]);
+    }
+    public function updateProject(Request $request, Competition $competition, int $project, CompetitionTableManager $tables, \App\Services\CompetitionProjectQuota $quota)
+    {
+        $imageReference = static function (string $attribute, mixed $value, \Closure $fail): void {
+            if (!is_string($value)) return;
+            if (\App\Support\ProjectAttachment::isUploadPath($value)) {
+                if (!\App\Support\ProjectAttachment::validExistingImage($value)) {
+                    $fail('Không tìm thấy ảnh hợp lệ trong thư mục public/uploads.');
+                }
+                return;
+            }
+
+            if (validator(['url' => $value], ['url' => 'url:http,https'])->fails()) {
+                $fail('Nhập đường dẫn /uploads/... hoặc URL http://, https:// hợp lệ.');
+            }
+        };
+        $this->findProject($competition,$project,$tables);
+        $data=$request->validate([
+            'project_images'=>'prohibited','project_image_urls'=>'prohibited','keep_project_images'=>'prohibited',
+            'title'=>'required|string|max:250','category_id'=>'required|integer','audience_id'=>'required|integer','institution_id'=>'nullable|integer','province_id'=>'nullable|integer','current_round_id'=>['required','integer',Rule::exists($tables->table($competition,'rounds'),'id')],'status'=>['required',Rule::in(['draft','submitted','reviewed'])],
+            'officer_name'=>'required|max:150','officer_position'=>'nullable|max:150','officer_unit'=>'nullable|max:200','officer_phone'=>'nullable|max:30','officer_email'=>'nullable|email|max:190',
+            'leader_name'=>'required|max:150','leader_school'=>'nullable|max:200','leader_phone'=>'nullable|max:30','leader_email'=>'nullable|email|max:190','leader_class'=>'nullable|max:100',
+            'member_name'=>'nullable|array|max:30','member_name.*'=>'nullable|max:150','member_phone.*'=>'nullable|max:30','member_email.*'=>'nullable|email|max:190','member_class.*'=>'nullable|max:100',
+            'idea'=>'nullable|string|max:10000','description'=>'nullable|string|max:30000','ai_usage'=>'nullable|string|max:5000','competition_history'=>'nullable|string|max:5000','new_development'=>'nullable|string|max:10000','team_image'=>'nullable|image|max:10240','explanation_content_pages'=>'nullable|integer|min:1|max:1000','explanation_pages_confirmed'=>'sometimes|accepted','explanation'=>'nullable|file|mimes:pdf|extensions:pdf|max:20480','video'=>'nullable|file|mimes:mp4|extensions:mp4|max:512000','evidence'=>'nullable|array|max:'.SubmissionFiles::evidenceMax($competition),'evidence.*'=>'file|mimes:pdf,jpg,jpeg,png|max:512000','keep_document_ids'=>'nullable|array','keep_document_ids.*'=>'integer',
+            'team_image_url' => ['nullable', 'string', 'max:255', 'prohibits:team_image', $imageReference],
+        ] + ProjectMentors::rules(), ProjectMentors::messages());
+        $audience = $competition->audiences()->find($data['audience_id']);
+        abort_unless($competition->categories()->whereKey($data['category_id'])->exists() && $audience, 422);
+        if(isset($data['province_id']))abort_unless($competition->provinces()->whereKey($data['province_id'])->exists(),422);
+        foreach(['explanation','video'] as $kind)if($request->hasFile($kind))SubmissionFiles::validateUploaded($request->file($kind),$kind);
+        foreach($request->file('evidence',[]) as $file)SubmissionFiles::validateUploaded($file,'evidence');
+        return DB::transaction(function () use ($request, $competition, $project, $tables, $quota, $data) {
+            $item = DB::table($tables->table($competition, 'projects'))->where('id', $project)->lockForUpdate()->first();
+            abort_unless($item, 404);
+            $oldData = json_decode($item->data ?: '{}', true) ?: [];
+            $institution = $data['status']==='draft'
+                ? (isset($data['institution_id'])?$quota->institution($competition,$competition->audiences()->findOrFail($data['audience_id']),$data['institution_id']):null)
+                : $quota->reserve($competition, $data['audience_id'], $data['institution_id'] ?? null, $item);
+            if($institution&&!$institution->isProvince()&&(int)$institution->parent_id!==(int)($data['province_id']??0))throw \Illuminate\Validation\ValidationException::withMessages(['province_id'=>'Vui lòng chọn tỉnh thành của trường.']);
+            $province=$institution?->isProvince()?$institution:$competition->provinces()->find($data['province_id']??$institution?->parent_id);
+            $teamImage = $oldData['team_image'] ?? null;
+            $previousTeamImage = null;
+            if ($request->hasFile('team_image') || !empty($data['team_image_url'])) {
+                $previousTeamImage = $teamImage;
+                $teamImage = $data['team_image_url'] ?? $request->file('team_image')->store("competitions/{$competition->id}/teams", 'public');
+                abort_unless($teamImage, 500);
+            }
+            $projectData=['institution'=>$institution?->only(['id', 'name']),'province'=>$province?->only(['id','name']),'officer'=>['name'=>$data['officer_name'],'position'=>$data['officer_position']??null,'unit'=>$data['officer_unit']??null,'phone'=>$data['officer_phone']??null,'email'=>$data['officer_email']??null],'leader'=>['name'=>$data['leader_name'],'school'=>$data['leader_school']??null,'phone'=>$data['leader_phone']??null,'email'=>$data['leader_email']??null,'class'=>$data['leader_class']??null],'idea'=>$data['idea']??null,'description'=>$data['description']??null,'explanation_content_pages'=>$data['explanation_content_pages']??null,'explanation_pages_confirmed'=>!empty($data['explanation_pages_confirmed']),'additional_info'=>['ai_usage'=>$data['ai_usage']??null,'competition_history'=>$data['competition_history']??null,'new_development'=>$data['new_development']??null],'team_image'=>$teamImage,'project_images'=>$oldData['project_images']??[]];
+            $projectData['mentors'] = array_key_exists('mentors', $data)
+                ? ProjectMentors::filledRows($data['mentors'])
+                : ($oldData['mentors'] ?? []);
+            $membersTable=$tables->table($competition,'members');$documentsTable=$tables->table($competition,'documents');
+            $projectQuery = DB::table($tables->table($competition, 'projects'))->where('id', $project);
+            $projectQuery->update([
+                'title' => $data['title'],
+                'category_id' => $data['category_id'],
+                'audience_id' => $data['audience_id'],
+                'current_round_id' => $data['current_round_id'],
+                'summary' => Str::limit($data['idea'] ?? '', 1000, ''),
+                'status' => $data['status'],
+                'submitted_at' => $data['status']==='draft'?null:($item->submitted_at??now()),
+                'data' => json_encode($projectData, JSON_UNESCAPED_UNICODE),
+                'updated_at' => now(),
+            ]);
+            DB::table($membersTable)->where('project_id', $project)->delete();
+            DB::table($membersTable)->insert([
+                'project_id' => $project, 'name' => $data['leader_name'], 'email' => $data['leader_email'] ?? null,
+                'phone' => $data['leader_phone'] ?? null, 'role' => 'leader',
+                'data' => json_encode(['school' => $data['leader_school'] ?? null, 'class' => $data['leader_class'] ?? null], JSON_UNESCAPED_UNICODE),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            foreach ($data['member_name'] ?? [] as $index => $name) {
+                if (blank($name)) continue;
+                DB::table($membersTable)->insert([
+                    'project_id' => $project, 'name' => $name, 'email' => $data['member_email'][$index] ?? null,
+                    'phone' => $data['member_phone'][$index] ?? null, 'role' => 'member',
+                    'data' => json_encode(['class' => $data['member_class'][$index] ?? null], JSON_UNESCAPED_UNICODE),
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+
+            $keep = collect($data['keep_document_ids'] ?? [])->map(fn ($id) => (int) $id);
+            $existingFiles=DB::table($documentsTable)->where('project_id',$project)->get();
+            $keptEvidence=$existingFiles->filter(fn($document)=>SubmissionFiles::type($document)==='evidence'&&$keep->contains($document->id));
+            if($keptEvidence->count()+count($request->file('evidence',[]))>max(SubmissionFiles::evidenceMax($competition),$existingFiles->filter(fn($document)=>SubmissionFiles::type($document)==='evidence')->count()))throw \Illuminate\Validation\ValidationException::withMessages(['evidence'=>'Số minh chứng vượt quá giới hạn của cuộc thi.']);
+            if($keptEvidence->sum('size')+collect($request->file('evidence',[]))->sum(fn($file)=>$file->getSize())>SubmissionFiles::evidenceBytes($competition))throw \Illuminate\Validation\ValidationException::withMessages(['evidence'=>'Tổng dung lượng minh chứng vượt quá giới hạn của cuộc thi.']);
+            $obsoleteDocuments = DB::table($documentsTable)->where('project_id', $project)
+                ->whereNotIn('id', $keep)
+                ->where('name', 'not like', \App\Http\Controllers\RegistrationLetterController::NAME_PREFIX.'%');
+            foreach(['explanation','video'] as $kind)if($request->hasFile($kind))$obsoleteDocuments->orWhere(fn($query)=>$query->where('project_id',$project)->where('name','like',SubmissionFiles::prefix($kind).'%'));
+            foreach ($obsoleteDocuments->get() as $document) {
+                DB::afterCommit(fn () => \App\Support\ProjectAttachment::delete($document->disk, $document->path));
+            }
+            $obsoleteDocuments->delete();
+            foreach(['explanation','video','evidence'] as $kind){
+                $uploads=$kind==='evidence'?$request->file('evidence',[]):array_filter([$request->file($kind)]);
+                foreach($uploads as $file){
+                    $path=$file->store("competitions/{$competition->id}/projects/{$project}",'public');
+                    DB::table($documentsTable)->insert([
+                        'project_id'=>$project,'name'=>Str::limit(SubmissionFiles::prefix($kind).$file->getClientOriginalName(),255,''),'path'=>$path,
+                        'disk'=>'public','mime_type'=>$file->getMimeType(),'size'=>$file->getSize(),'created_at'=>now(),'updated_at'=>now(),
+                    ]);
+                }
+            }
+            DB::afterCommit(function () use ($previousTeamImage, $teamImage) {
+                if ($previousTeamImage && $previousTeamImage !== $teamImage) \App\Support\ProjectAttachment::delete('public', $previousTeamImage);
+            });
+            return redirect()->route('admin.competitions.projects.show',[$competition,$project])->with('success','Đã cập nhật dự án.');
+        });
+    }
+    public function updateProjectStatus(Request $request, Competition $competition, int $project, CompetitionTableManager $tables)
+    {
+        $item=$this->findProject($competition,$project,$tables);$data=$request->validate(['status'=>['required',Rule::in(['draft','submitted','reviewed'])]]);
+        DB::table($tables->table($competition,'projects'))->where('id',$project)->update(['status'=>$data['status'],'submitted_at'=>$data['status']==='draft'?null:($item->submitted_at??now()),'updated_at'=>now()]);
+        return back()->with('success','Đã cập nhật trạng thái dự án.');
+    }
+    public function updateProjectRound(Request $request, Competition $competition, int $project, CompetitionTableManager $tables)
+    {
+        $this->findProject($competition,$project,$tables);$rounds=$tables->table($competition,'rounds');$data=$request->validate(['current_round_id'=>['required','integer',Rule::exists($rounds,'id')]]);
+        DB::table($tables->table($competition,'projects'))->where('id',$project)->update(['current_round_id'=>$data['current_round_id'],'updated_at'=>now()]);
+        return back()->with('success','Đã cập nhật vòng thi của dự án.');
+    }
+    public function destroyProject(Competition $competition, int $project, CompetitionTableManager $tables)
+    {
+        $projectsTable = $tables->table($competition, 'projects');
+        $competitionDirectory = "competitions/{$competition->id}";
+        $projectDirectory = "{$competitionDirectory}/projects/{$project}";
+        $cleanupFailed = false;
+
+        DB::transaction(function () use ($projectsTable, $project, $competitionDirectory, $projectDirectory, &$cleanupFailed) {
+            $query = DB::table($projectsTable)->where('id', $project);
+            $item = (clone $query)->lockForUpdate()->first();
+            abort_unless($item, 404);
+
+            $data = json_decode($item->data ?? '{}', true) ?: [];
+            $ownedImages = collect((array) ($data['project_images'] ?? []))->push($data['team_image'] ?? null)
+                ->filter(fn ($path) => is_string($path) && preg_match(
+                    '~^'.preg_quote($competitionDirectory, '~').'/(?:teams|projects/images)/[a-zA-Z0-9][a-zA-Z0-9._-]*$~D',
+                    $path,
+                ))
+                ->unique();
+
+            $query->delete();
+
+            DB::afterCommit(function () use ($ownedImages, $projectsTable, $projectDirectory, &$cleanupFailed) {
+                $disk = Storage::disk('public');
+                foreach ([
+                    fn () => $disk->deleteDirectory($projectDirectory),
+                    function () use ($disk, $ownedImages, $projectsTable) {
+                        $paths = $ownedImages->reject(fn (string $path) => DB::table($projectsTable)
+                            ->where('data->team_image', $path)
+                            ->orWhereJsonContains('data->project_images', $path)
+                            ->exists())->values()->all();
+
+                        return $paths === [] || $disk->delete($paths);
+                    },
+                ] as $cleanup) {
+                    try {
+                        if (!$cleanup()) {
+                            throw new \RuntimeException('Không thể dọn tệp dự án tại '.$projectDirectory);
+                        }
+                    } catch (\Throwable $error) {
+                        report($error);
+                        $cleanupFailed = true;
+                    }
+                }
+            });
+        });
+
+        $redirect = redirect()->route('admin.competitions.projects.index', $competition);
+        if ($cleanupFailed) {
+            return $redirect->withErrors(['files' => 'Đã xóa dự án, nhưng hệ thống không thể dọn hết tệp đính kèm.']);
+        }
+
+        return $redirect->with('success', 'Đã xóa dự án và các tệp lưu riêng của dự án.');
+    }
+    private function findProject(Competition $competition,int $project,CompetitionTableManager $tables): object
+    {
+        $item=DB::table($tables->table($competition,'projects'))->where('id',$project)->first();abort_unless($item,404);return $item;
     }
     public function edit(Competition $competition) { return $this->form($competition); }
     public function update(Request $request, Competition $competition)
@@ -52,10 +398,14 @@ class CompetitionController extends Controller
             'image_id'=>[$competition?->image_id?'nullable':'required_without:image','nullable','integer','exists:media,id'],
             'image'=>[$competition?->image_id?'nullable':'required_without:image_id','nullable','image','mimes:jpg,jpeg,png,webp','max:5120'],
             'is_active'=>['nullable','boolean'],
+            'evidence_max_files'=>['nullable','integer','min:1','max:20'],
+            'evidence_total_mb'=>['nullable','integer','min:1','max:500'],
         ]);
         $data['slug']=Str::slug(($data['slug'] ?? null) ?: $data['name']);
         validator(['slug'=>$data['slug']],['slug'=>Rule::unique('competitions')->ignore($competition?->id)])->validate();
         $data['is_active']=$request->boolean('is_active');
+        $data['evidence_max_files']=$data['evidence_max_files']??$competition?->evidence_max_files??5;
+        $data['evidence_total_mb']=$data['evidence_total_mb']??$competition?->evidence_total_mb??50;
         if($request->hasFile('image')){
             $file=$request->file('image');$path=$file->store('media/competitions','public');
             $media=Media::create(['name'=>pathinfo($file->getClientOriginalName(),PATHINFO_FILENAME),'file_name'=>$file->getClientOriginalName(),'path'=>$path,'disk'=>'public','mime_type'=>$file->getMimeType(),'size'=>$file->getSize(),'alt_text'=>'Ảnh đại diện '.$data['name']]);

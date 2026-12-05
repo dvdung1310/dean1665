@@ -3,7 +3,7 @@
 @section('content')
 <section class="page-hero"><div class="container"><span class="eyebrow">Kết nối cùng chúng tôi</span><h1>Liên hệ</h1><p>Nông Sản Việt luôn sẵn lòng lắng nghe và đồng hành cùng bạn.</p></div></section>
 <section class="section container contact-grid">
-    <div><span class="eyebrow">DEAN1665</span><h2>Gửi lời nhắn cho chúng tôi</h2><p>Liên hệ để được tư vấn hoặc hợp tác.</p><div class="contact-items"><div><b>Địa chỉ</b><span>NS 30, Ngõ 50, Tổ 6 Mễ Trì Thượng, Quận Nam Từ Liêm, HN</span></div><div><b>Điện thoại</b><a href="tel:0938905582">0938.905.582</a></div><div><b>Email</b><a href="mailto:congtytdfoods@gmail.com">congtytdfoods@gmail.com</a></div><div><b>Giờ làm việc</b><span>08:00 – 18:00, Thứ 2 – Chủ nhật</span></div></div></div>
+    <div><span class="eyebrow">DEAN1665</span><h2>Gửi lời nhắn cho chúng tôi</h2><p>Liên hệ để được tư vấn hoặc hợp tác.</p><div class="contact-items"><div><b>Giờ làm việc</b><span>08:00 – 18:00, Thứ 2 – Chủ nhật</span></div></div></div>
     <form class="contact-form" id="contact-form" method="post" action="{{ route('contact.store') }}">
         @csrf
         @if(session('contact_success'))<div class="alert success">{{ session('contact_success') }}</div>@endif

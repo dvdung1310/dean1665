@@ -1,0 +1,33 @@
+.submission-progress {
+    position: fixed;
+    inset: 0;
+    width: fit-content;
+    height: fit-content;
+    margin: auto;
+    padding: 12px;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    text-align: center;
+}
+
+.submission-progress::backdrop {
+    background: rgb(15 28 49 / 62%);
+    backdrop-filter: blur(4px);
+}
+.submission-progress p { margin: 12px 0 0; font-weight: 700; }
+.submission-progress__spinner {
+    display: block;
+    width: 48px;
+    height: 48px;
+    margin: auto;
+    border: 4px solid rgb(255 255 255 / 38%);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: submission-progress-spin .75s linear infinite;
+}
+
+@keyframes submission-progress-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .submission-progress__spinner { animation: none; }
+}

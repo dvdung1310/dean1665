@@ -8,14 +8,9 @@ use Illuminate\Support\Facades\Auth;
 class AuthController extends Controller
 {
     public function create() { return view('auth.login'); }
-    public function store(Request $request)
+    public function store(Request $request, StaffLoginController $login)
     {
-        $credentials = $request->validate(['email' => ['required','email'], 'password' => ['required']]);
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
-            return redirect()->intended(route($request->user()->adminHomeRoute()));
-        }
-        return back()->withErrors(['email' => 'Email hoặc mật khẩu không chính xác.'])->onlyInput('email');
+        return $login->start($request);
     }
     public function destroy(Request $request) { Auth::logout(); $request->session()->invalidate(); $request->session()->regenerateToken(); return redirect('/'); }
 }

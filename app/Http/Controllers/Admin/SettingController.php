@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\{Media,Setting};
+use App\Models\{Competition,Media,Setting};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -15,6 +15,9 @@ class SettingController extends Controller
         $settings=Setting::all()->mapWithKeys(fn($item)=>[$item->key=>$item->readableValue()])->all();
         $menuItems=json_decode($settings['menu.items']??'',true);
         if(!is_array($menuItems))$menuItems=$this->defaultMenuItems();
+        $menuItems=collect($menuItems)->reject(fn($item)=>($item['id']??null)==='judging')->map(function($item){if(str_starts_with($item['id']??'','judging_competition_')){if(($item['parent_id']??null)==='judging'&&!str_starts_with($item['label']??'','Chấm thi'))$item['label']='Chấm thi - '.$item['label'];$item['parent_id']=null;}return $item;})->values()->all();
+        $excludedIds=collect(json_decode($settings['menu.excluded_judge_competitions']??'[]',true) ?: []);
+        $existingIds=collect($menuItems)->pluck('id');foreach($this->competitionJudgeMenuItems() as $item)if(!$existingIds->contains($item['id'])&&!$excludedIds->contains($item['id']))$menuItems[]=$item;
         return view('admin.settings.edit',['settings'=>$settings,'media'=>Media::latest()->get(),'menuItems'=>$menuItems]);
     }
     public function update(Request $request)
@@ -38,13 +41,16 @@ class SettingController extends Controller
         });
         $ids=$menuItems->pluck('id');
         $menuItems=$menuItems->map(function($item)use($ids){if($item['parent_id']===$item['id']||!$ids->contains($item['parent_id']))$item['parent_id']=null;return $item;})->all();
+        $judgeMenuIds=collect($this->competitionJudgeMenuItems())->pluck('id');
+        $excludedJudgeMenuIds=$judgeMenuIds->diff($ids)->values()->all();
         Setting::put('menu','menu.items',json_encode($menuItems,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
+        Setting::put('menu','menu.excluded_judge_competitions',json_encode($excludedJudgeMenuIds,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
         return back()->with('success','Đã lưu cấu hình website.');
     }
 
     private function defaultMenuItems(): array
     {
-        return [
+        return array_merge([
             ['id'=>'home','label'=>'Trang chủ','url'=>'/','parent_id'=>null,'enabled'=>true,'order'=>0],
             ['id'=>'about','label'=>'Giới thiệu','url'=>'/gioi-thieu','parent_id'=>null,'enabled'=>true,'order'=>1],
             ['id'=>'news','label'=>'Tin tức','url'=>'/tin-tuc-su-kien','parent_id'=>null,'enabled'=>true,'order'=>2],
@@ -52,7 +58,13 @@ class SettingController extends Controller
             ['id'=>'submissions','label'=>'Nộp bài','url'=>'/nop-bai','parent_id'=>null,'enabled'=>true,'order'=>4],
             ['id'=>'policy','label'=>'Chính sách','url'=>'/chinh-sach','parent_id'=>null,'enabled'=>true,'order'=>5],
             ['id'=>'account','label'=>'Tài khoản','url'=>'/tai-khoan','parent_id'=>null,'enabled'=>true,'order'=>6],
-        ];
+        ],$this->competitionJudgeMenuItems());
+    }
+    private function competitionJudgeMenuItems(): array
+    {
+        $items=[];
+        foreach(Competition::where('is_active',true)->orderByDesc('submission_ends_at')->get() as $competition)$items[]=['id'=>'judging_competition_'.$competition->id,'label'=>'Chấm thi - '.$competition->name,'url'=>'/cham-thi/'.$competition->slug,'parent_id'=>null,'enabled'=>true,'order'=>90+$competition->id];
+        return $items;
     }
     public function testMail(Request $request)
     {

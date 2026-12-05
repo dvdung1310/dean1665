@@ -16,7 +16,12 @@
         ['id'=>'policy','label'=>'Chính sách','url'=>'/chinh-sach','parent_id'=>null,'enabled'=>true],
         ['id'=>'account','label'=>'Tài khoản','url'=>'/tai-khoan','parent_id'=>null,'enabled'=>true],
     ];
-    $mainMenu = collect($mainMenu)->filter(fn ($item) => (bool)($item['enabled'] ?? false));
+    $mainMenu = collect($mainMenu);
+    $mainMenu = $mainMenu->reject(fn($item)=>($item['id']??null)==='judging')->map(function($item){if(str_starts_with($item['id']??'','judging_competition_')){if(($item['parent_id']??null)==='judging'&&!str_starts_with($item['label']??'','Chấm thi'))$item['label']='Chấm thi - '.$item['label'];$item['parent_id']=null;}return $item;})->values();
+    $excludedJudgeMenuIds = collect(json_decode($siteSettings['menu.excluded_judge_competitions'] ?? '[]', true) ?: []);
+    $judgeMenuDefaults = \App\Models\Competition::where('is_active',true)->orderByDesc('submission_ends_at')->get()->map(fn($item)=>['id'=>'judging_competition_'.$item->id,'label'=>'Chấm thi - '.$item->name,'url'=>'/cham-thi/'.$item->slug,'parent_id'=>null,'enabled'=>true,'order'=>90+$item->id]);
+    foreach($judgeMenuDefaults as $defaultItem)if(!$mainMenu->contains('id',$defaultItem['id'])&&!$excludedJudgeMenuIds->contains($defaultItem['id']))$mainMenu->push($defaultItem);
+    $mainMenu = $mainMenu->filter(fn ($item) => (bool)($item['enabled'] ?? false))->sortBy('order')->values();
     $menuUrl = fn ($item) => blank($item['url'] ?? null) ? '#' : (preg_match('~^(https?://|#)~i', $item['url']) ? $item['url'] : url('/'.ltrim($item['url'],'/')));
     $menuActive = fn ($item) => filled($item['url'] ?? null) && !preg_match('~^https?://~i', $item['url']) && '/'.trim(request()->path(),'/') === '/'.trim($item['url'],'/');
     $breadcrumbs = [];
@@ -41,7 +46,7 @@
         }
     }
 @endphp
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{{ $seoDescription }}"><meta property="og:title" content="{{ $seoTitle }}"><meta property="og:description" content="{{ $seoDescription }}"><meta property="og:image" content="{{ $seoImage }}"><title>{{ $seoTitle }}</title>@vite(['resources/css/app.css','resources/js/app.js'])@stack('styles')</head><body id="top">
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{{ $seoDescription }}"><meta property="og:title" content="{{ $seoTitle }}"><meta property="og:description" content="{{ $seoDescription }}"><meta property="og:image" content="{{ $seoImage }}"><title>{{ $seoTitle }}</title>@vite(['resources/css/app.css','resources/js/app.js'])@stack('styles')</head><body id="top" class="@yield('body_class')">
 <header class="store-header reference-header">
     <img class="header-pattern" src="{{ asset('images/brand/header-pattern.png') }}" alt="" aria-hidden="true">
     <div class="header-brand-row container">
@@ -89,7 +94,6 @@
             <h3>CỔNG THÔNG TIN CHÍNH THỨC DEAN1665</h3>
             <p>Chịu trách nhiệm nội dung và vận hành: <strong>Ban quản trị Dean1665</strong></p>
             <p>Thông tin được cập nhật nhằm phục vụ hoạt động giới thiệu, chia sẻ và kết nối cộng đồng.</p>
-            <div class="official-contact-block"><h4>Thông tin liên hệ</h4><p><i class="fa-solid fa-location-dot"></i><span>NS 30, Ngõ 50, Tổ 6 Mễ Trì Thượng, Nam Từ Liêm, Hà Nội</span></p><p><i class="fa-solid fa-phone"></i><a href="tel:0938905582">0938 905 582</a></p><p><i class="fa-regular fa-envelope"></i><a href="mailto:congtytdfoods@gmail.com">congtytdfoods@gmail.com</a></p></div>
         </section>
         <section class="official-footer-connect">
             <h3>Kết nối cùng Dean1665</h3>
@@ -100,4 +104,5 @@
     <div class="official-footer-bottom"><div class="container"><span>© {{ date('Y') }} Dean1665. Mọi quyền được bảo lưu.</span><span>Website thông tin chính thức</span></div></div>
     <a class="back-to-top" href="#top" aria-label="Lên đầu trang"><i class="fa-solid fa-chevron-up"></i></a>
 </footer>
+@include('submissions.assistant')
 </body></html>

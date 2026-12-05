@@ -1,4 +1,4 @@
-@extends('layouts.app') @section('title','Nộp bài dự thi') @section('content')
+@extends('layouts.app') @section('title','Nộp bài dự thi') @section('body_class','submission-list-body') @section('content')
 <section class="submit-list">
     <div class="container">
         @if($competitions->isNotEmpty())

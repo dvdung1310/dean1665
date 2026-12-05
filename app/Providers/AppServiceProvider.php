@@ -44,7 +44,11 @@ class AppServiceProvider extends ServiceProvider
         View::share('siteSettings',$settings);
         View::composer('layouts.admin', function ($view): void {
             $competitions = collect();
-            try { if (Schema::hasTable('competitions')) $competitions = Competition::orderByDesc('is_active')->latest()->get(['id','name','is_active']); } catch (\Throwable) {}
+            try {
+                if (($user = auth()->user()) && Schema::hasTable('competitions')) {
+                    $competitions = Competition::visibleTo($user)->orderByDesc('is_active')->latest()->get(['id', 'name', 'is_active']);
+                }
+            } catch (\Throwable) {}
             $view->with('adminCompetitions', $competitions);
         });
     }

@@ -11,12 +11,38 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(append: [\App\Http\Middleware\RequireStaffOtp::class]);
+        $middleware->prependToPriorityList(
+            \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+            \App\Http\Middleware\RequireStaffOtp::class,
+        );
+        $middleware->redirectGuestsTo(fn (\Illuminate\Http\Request $request) => route(
+            $request->routeIs('judge.*') ? 'judge.login' : 'login'
+        ));
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
             'permission' => \App\Http\Middleware\PermissionMiddleware::class,
+            'judge' => \App\Http\Middleware\JudgeMiddleware::class,
         ]);
         $middleware->validateCsrfTokens(except: ['payos/webhook']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->respond(function ($response, \Throwable $exception, \Illuminate\Http\Request $request) {
+            if ($response->getStatusCode() !== 419 || !$request->routeIs(
+                'submissions.store', 'submissions.upload', 'submissions.check-officer'
+            )) {
+                return $response;
+            }
+
+            $message = 'Phiên nộp bài đã hết hạn. Vui lòng tải lại trang và thử lại.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 419);
+            }
+
+            $competition = $request->route('competition');
+            return response()->view('submissions.session-expired', [
+                'message' => $message,
+                'reloadUrl' => $competition ? route('submissions.create', $competition) : route('submissions.index'),
+            ], 419);
+        });
     })->create();

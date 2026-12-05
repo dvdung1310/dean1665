@@ -17,5 +17,6 @@ class DatabaseSeeder extends Seeder
 
         $this->call(NewsSeeder::class);
         $this->call(RolePermissionSeeder::class);
+        $this->call(FeatureGroupSeeder::class);
     }
 }

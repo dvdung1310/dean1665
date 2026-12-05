@@ -1,5 +1,16 @@
 <?php
 
+$smtpHost = env('MAIL_HOST', '127.0.0.1');
+$smtpPassword = env('MAIL_PASSWORD');
+
+// Google displays app passwords in groups. SMTP expects the 16 characters together.
+if (strcasecmp((string) $smtpHost, 'smtp.gmail.com') === 0 && is_string($smtpPassword)) {
+    $compactPassword = preg_replace('/\s+/', '', $smtpPassword);
+    if (preg_match('/^[a-z]{16}$/iD', $compactPassword)) {
+        $smtpPassword = $compactPassword;
+    }
+}
+
 return [
 
     /*
@@ -41,10 +52,10 @@ return [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),
             'url' => env('MAIL_URL'),
-            'host' => env('MAIL_HOST', '127.0.0.1'),
+            'host' => $smtpHost,
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
-            'password' => env('MAIL_PASSWORD'),
+            'password' => $smtpPassword,
             'timeout' => null,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],

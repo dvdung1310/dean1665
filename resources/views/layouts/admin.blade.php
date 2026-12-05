@@ -4,27 +4,42 @@
 <aside class="admin-side admin-menu-site">
     <button class="admin-side-collapse" type="button" aria-label="Thu gọn menu" title="Thu gọn menu"><i class="fa-regular fa-square-caret-left"></i></button>
     <a class="admin-logo admin-text-logo" href="{{ route(auth()->user()->adminHomeRoute()) }}"><span class="logo-full">Dean1665</span><span class="logo-short">D</span></a>
-    <nav class="admin-nav">
+    <nav class="admin-nav" aria-label="Menu quản trị" tabindex="0">
+        @php
+            $menuUser = auth()->user();
+        @endphp
         @if(auth()->user()->hasPermission('dashboard.view'))<a class="admin-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><i class="fa-solid fa-table-cells-large"></i><span>Tổng quan</span></a>@endif
 
-        @if(auth()->user()->hasPermission('honors.manage'))<a class="admin-nav-link {{ request()->routeIs('admin.honors.*') ? 'active' : '' }}" href="{{ route('admin.honors.index') }}"><i class="fa-solid fa-award"></i><span>Vinh danh</span></a>@endif
+        @if($menuUser->hasPermission('honors.content') || $menuUser->hasPermission('honors.manage'))<a class="admin-nav-link {{ request()->routeIs('admin.honors.*') ? 'active' : '' }}" href="{{ route('admin.honors.index') }}"><i class="fa-solid fa-award"></i><span>Vinh danh</span></a>@endif
+        @if($menuUser->hasPermission('gallery.view') || $menuUser->hasPermission('gallery.manage') || $menuUser->hasPermission('honors.manage'))<a class="admin-nav-link {{ request()->routeIs('admin.gallery-categories.*') ? 'active' : '' }}" href="{{ route('admin.gallery-categories.index') }}"><i class="fa-regular fa-images"></i><span>Danh mục hình ảnh</span></a>@endif
 
-        <section class="admin-nav-group {{ request()->routeIs('admin.banners.*','admin.posts.*') ? 'open' : '' }}">
-            <button class="admin-nav-toggle" type="button" aria-expanded="{{ request()->routeIs('admin.banners.*','admin.posts.*') ? 'true' : 'false' }}"><i class="fa-regular fa-clipboard"></i><span>Nội dung website</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button>
-            <div class="admin-submenu">
-                @if(auth()->user()->hasPermission('honors.manage'))<a class="{{ request()->routeIs('admin.banners.*') ? 'active' : '' }}" href="{{ route('admin.banners.index') }}">Banner</a>@endif
-                @if(auth()->user()->hasPermission('news.view'))<a class="{{ request()->routeIs('admin.posts.*') ? 'active' : '' }}" href="{{ route('admin.posts.index') }}">Tin tức &amp; Sự kiện</a>@endif
-            </div>
-        </section>
+        @if(auth()->user()->hasPermission('news.view'))
+            <a class="admin-nav-link {{ request()->routeIs('admin.posts.*') ? 'active' : '' }}" href="{{ route('admin.posts.index') }}">
+                <i class="fa-regular fa-newspaper"></i><span>Tin tức &amp; Sự kiện</span>
+            </a>
+        @endif
 
-        @if(auth()->user()->hasPermission('submissions.rounds.manage'))
+        @if($menuUser->canListCompetitions())
         <a class="admin-nav-link {{ request()->routeIs('admin.competitions.index','admin.competitions.create') ? 'active' : '' }}" href="{{ route('admin.competitions.index') }}"><i class="fa-solid fa-trophy"></i><span>Cuộc thi</span></a>
         @foreach($adminCompetitions as $sidebarCompetition)
-        @php($competitionMenuOpen = request()->routeIs('admin.competitions.*') && request()->route('competition')?->is($sidebarCompetition))
+        @php
+            $competitionMenuOpen = request()->routeIs('admin.competitions.*') && request()->route('competition')?->is($sidebarCompetition);
+        @endphp
         <section class="admin-nav-group competition-nav-group {{ $competitionMenuOpen ? 'open' : '' }}">
             <button class="admin-nav-toggle" type="button" aria-expanded="{{ $competitionMenuOpen ? 'true' : 'false' }}"><i class="fa-solid fa-award"></i><span>{{ Str::limit($sidebarCompetition->name,26) }}</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button>
             <div class="admin-submenu">
-                <a class="{{ $competitionMenuOpen ? 'active' : '' }}" href="{{ route('admin.competitions.show',$sidebarCompetition) }}">Tổng quan</a>
+                @foreach(config('permissions.competition_menu') as $feature => [$label, $route])
+                    @if($menuUser->canOpenCompetitionSection($sidebarCompetition, $feature))
+                        @php
+                            $activePattern = match ($feature) {
+                                'configuration' => ['admin.competitions.show', 'admin.competitions.edit'],
+                                'statistics' => ['admin.competitions.statistics'],
+                                default => ['admin.competitions.'.str($route)->before('.').'.*'],
+                            };
+                        @endphp
+                        <a class="{{ $competitionMenuOpen && request()->routeIs(...$activePattern) ? 'active' : '' }}" href="{{ route('admin.competitions.'.$route, $sidebarCompetition) }}">{{ $label }}</a>
+                    @endif
+                @endforeach
             </div>
         </section>
         @endforeach
@@ -32,17 +47,49 @@
 
         @if(auth()->user()->hasPermission('contacts.manage'))<a class="admin-nav-link {{ request()->routeIs('admin.contact-messages.*') ? 'active' : '' }}" href="{{ route('admin.contact-messages.index') }}"><i class="fa-regular fa-envelope"></i><span>Liên hệ</span></a>@endif
 
-        @if(auth()->user()->hasPermission('accounts.manage') || auth()->user()->hasPermission('news.permissions.manage'))<section class="admin-nav-group {{ request()->routeIs('admin.users.*','admin.roles.*') ? 'open' : '' }}"><button class="admin-nav-toggle" type="button" aria-expanded="{{ request()->routeIs('admin.users.*','admin.roles.*') ? 'true' : 'false' }}"><i class="fa-solid fa-user-shield"></i><span>Tài khoản &amp; quyền</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button><div class="admin-submenu">@if(auth()->user()->hasPermission('accounts.manage'))<a class="{{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}">Tài khoản</a>@endif<a class="{{ request()->routeIs('admin.roles.*') ? 'active' : '' }}" href="{{ route('admin.roles.index') }}">Vai trò &amp; phân quyền</a></div></section>@endif
+        @php
+            $accountMenus = [
+                ['admin.users.*', 'admin.users.index', 'Tài khoản đăng nhập admin', 'accounts.users.manage'],
+                ['admin.submitters.*', 'admin.submitters.index', 'Tài khoản người đại diện', 'accounts.submitters.manage'],
+                ['admin.judge-accounts.*', 'admin.judge-accounts.index', 'Tài khoản cán bộ chấm thi', 'accounts.judges.manage'],
+                ['admin.roles.*', 'admin.roles.index', 'Phân quyền tính năng', 'accounts.permissions.manage'],
+            ];
+            $accountMenus = array_filter($accountMenus, fn ($item) => $menuUser->hasPermission('accounts.manage')
+                || $menuUser->hasPermission($item[3])
+                || ($item[3] === 'accounts.permissions.manage' && $menuUser->hasPermission('news.permissions.manage')));
+            $accountsOpen = request()->routeIs(...array_column($accountMenus, 0));
+        @endphp
+        @if($accountMenus)
+            <section class="admin-nav-group {{ $accountsOpen ? 'open' : '' }}">
+                <button class="admin-nav-toggle" type="button" aria-expanded="{{ $accountsOpen ? 'true' : 'false' }}"><i class="fa-solid fa-user-shield"></i><span>Quản lý tài khoản</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button>
+                <div class="admin-submenu">
+                    @foreach($accountMenus as [$pattern, $route, $label])
+                        <a class="{{ request()->routeIs($pattern) ? 'active' : '' }}" href="{{ route($route) }}">{{ $label }}</a>
+                    @endforeach
+                </div>
+            </section>
+        @endif
 
-        <a class="admin-nav-link {{ request()->routeIs('admin.profile.*') ? 'active' : '' }}" href="{{ route('admin.profile.edit') }}"><i class="fa-regular fa-user"></i><span>Thông tin cá nhân</span></a>
-
-        <section class="admin-nav-group {{ request()->routeIs('admin.media.*','admin.settings.*') ? 'open' : '' }}">
-            <button class="admin-nav-toggle" type="button" aria-expanded="{{ request()->routeIs('admin.media.*','admin.settings.*') ? 'true' : 'false' }}"><i class="fa-solid fa-database"></i><span>Hệ thống</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button>
+        @php
+            $canManageBanner = $menuUser->hasPermission('banners.manage') || $menuUser->hasPermission('honors.manage');
+            $canManageMedia = collect(['media.manage', 'news.create', 'news.edit', 'honors.manage', 'videos.manage'])->contains(fn ($permission) => $menuUser->hasPermission($permission));
+            $canManageSettings = $menuUser->hasPermission('system.settings.manage');
+            $systemMenuOpen = request()->routeIs('admin.banners.*', 'admin.media.*', 'admin.settings.*');
+        @endphp
+        @if($canManageBanner || $canManageMedia || $canManageSettings)
+        <section class="admin-nav-group {{ $systemMenuOpen ? 'open' : '' }}">
+            <button class="admin-nav-toggle" type="button" aria-expanded="{{ $systemMenuOpen ? 'true' : 'false' }}"><i class="fa-solid fa-database"></i><span>Hệ thống</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button>
             <div class="admin-submenu">
-                @if(collect(['news.create','news.edit','honors.manage','videos.manage'])->contains(fn($p)=>auth()->user()->hasPermission($p)))<a class="{{ request()->routeIs('admin.media.*') ? 'active' : '' }}" href="{{ route('admin.media.index') }}">Thư viện ảnh</a>@endif
-                @if(auth()->user()->hasPermission('accounts.manage'))<a class="{{ request()->routeIs('admin.settings.*') ? 'active' : '' }}" href="{{ route('admin.settings.edit') }}">Cấu hình website</a>@endif
+                @if($canManageBanner)
+                    <a class="{{ request()->routeIs('admin.banners.*') ? 'active' : '' }}" href="{{ route('admin.banners.index') }}">Banner</a>
+                @endif
+                @if($canManageMedia)<a class="{{ request()->routeIs('admin.media.*') ? 'active' : '' }}" href="{{ route('admin.media.index') }}">Thư viện ảnh</a>@endif
+                @if($canManageSettings)<a class="{{ request()->routeIs('admin.settings.*') ? 'active' : '' }}" href="{{ route('admin.settings.edit') }}">Cấu hình website</a>@endif
             </div>
         </section>
+        @endif
+
+        <a class="admin-nav-link {{ request()->routeIs('admin.profile.*') ? 'active' : '' }}" href="{{ route('admin.profile.edit') }}"><i class="fa-regular fa-user"></i><span>Thông tin cá nhân</span></a>
 
         <a class="admin-nav-link" href="{{ route('home') }}" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i><span>Xem website</span></a>
     </nav>

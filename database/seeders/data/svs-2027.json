@@ -1,0 +1,434 @@
+{
+  "competition": {
+    "name": "SVS 2027",
+    "slug": "svs-2027",
+    "description": null,
+    "is_active": true,
+    "submission_starts_at": "2026-11-28 09:11:00",
+    "submission_ends_at": "2026-11-30 09:11:00",
+    "image": 3
+  },
+  "categories": [
+    {
+      "id": 1,
+      "name": "Công nghiệp, chế tạo và công nghệ",
+      "sort_order": 0
+    },
+    {
+      "id": 3,
+      "name": "Giáo dục, văn hóa, du lịch, tài chính và dịch vụ",
+      "sort_order": 0
+    },
+    {
+      "id": 5,
+      "name": "Kinh doanh tạo tác động xã hội",
+      "sort_order": 0
+    },
+    {
+      "id": 2,
+      "name": "Nông nghiệp, môi trường, năng lượng",
+      "sort_order": 0
+    },
+    {
+      "id": 4,
+      "name": "Y tế, sức khỏe và đời sống",
+      "sort_order": 0
+    }
+  ],
+  "audiences": [
+    {
+      "id": 5,
+      "name": "Khối GDĐH",
+      "project_limit": 5,
+      "description": null,
+      "sort_order": 0
+    },
+    {
+      "id": 4,
+      "name": "Khối GDNN",
+      "project_limit": 5,
+      "description": null,
+      "sort_order": 0
+    },
+    {
+      "id": 2,
+      "name": "Khối THCS",
+      "project_limit": 5,
+      "extended_project_limit": 8,
+      "description": null,
+      "sort_order": 0
+    },
+    {
+      "id": 3,
+      "name": "Khối THPT",
+      "project_limit": 5,
+      "extended_project_limit": 8,
+      "description": null,
+      "sort_order": 0
+    }
+  ],
+  "rounds": [
+    {
+      "name": "Vòng cơ sở",
+      "sort_order": 1,
+      "starts_at": null,
+      "ends_at": null,
+      "status": "draft",
+      "criteria": [],
+      "settings": []
+    },
+    {
+      "name": "Vòng bán kết",
+      "sort_order": 2,
+      "starts_at": null,
+      "ends_at": null,
+      "status": "draft",
+      "criteria": [
+        {
+          "id": "4de837f4-fba0-42fe-b3e0-6f3945caa852",
+          "name": "Sự cần thiết, đối tượng và tác động",
+          "max_score": 20,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 5,
+          "description": "Vấn đề rõ, có nhu cầu thực tế; xác định đúng khách hàng/thụ hưởng; giá trị mang lại; tác động kinh tế, xã hội, môi trường phù hợp."
+        },
+        {
+          "id": "d9b96806-e4d0-4e56-8251-9e8d4ee431c0",
+          "name": "Tính mới, sáng tạo và mức độ làm chủ công nghệ, phương pháp hoặc mô hình đổi mới",
+          "max_score": 20,
+          "parent_id": null,
+          "sort_order": 3,
+          "audience_id": 4,
+          "description": "Vấn đề rõ, có nhu cầu thực tế; xác định đúng khách hàng/thụ hưởng; giá trị mang lại; tác động kinh tế, xã hội, môi trường phù hợp."
+        },
+        {
+          "id": "106e81a6-e857-4aaf-a3cd-0cb94716a741",
+          "name": "Sự cần thiết, đối tượng và tác động",
+          "max_score": 20,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 2,
+          "description": "Vấn đề rõ, có nhu cầu thực tế; xác định đúng khách hàng/thụ hưởng; giá trị mang lại; tác động kinh tế, xã hội, môi trường phù hợp."
+        },
+        {
+          "id": "5872a8d5-013e-4a32-b317-ae9ed2e0f49a",
+          "name": "Sự cần thiết, đối tượng và tác động",
+          "max_score": 20,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 3,
+          "description": "Vấn đề rõ, có nhu cầu thực tế; xác định đúng khách hàng/thụ hưởng; giá trị mang lại; tác động kinh tế, xã hội, môi trường phù hợp."
+        },
+        {
+          "id": "91db8197-bef0-4e6d-bb75-2ca397e0622b",
+          "name": "Tính khả thi và tiềm năng phát triển",
+          "max_score": 20,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 5,
+          "description": "Mức độ hoàn thiện; khả năng triển khai; nguồn lực, chi phí cơ bản; rủi ro; khả năng mở rộng/nhân rộng."
+        },
+        {
+          "id": "5089b412-f653-45a7-ae7d-c78afd394d21",
+          "name": "Sự cần thiết, đối tượng và tác động",
+          "max_score": 20,
+          "parent_id": null,
+          "sort_order": 1,
+          "audience_id": 4,
+          "description": "Mức độ hoàn thiện; khả năng triển khai; nguồn lực, chi phí cơ bản; rủi ro; khả năng mở rộng/nhân rộng."
+        },
+        {
+          "id": "901ad18e-4b6a-4310-b1ff-3d80a5fa1742",
+          "name": "Tính khả thi và tiềm năng phát triển",
+          "max_score": 20,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 2,
+          "description": "Mức độ hoàn thiện; khả năng triển khai; nguồn lực, chi phí cơ bản; rủi ro; khả năng mở rộng/nhân rộng."
+        },
+        {
+          "id": "f6bb379f-d714-4cb5-bfd9-9fbb9cddeab1",
+          "name": "Tính khả thi và tiềm năng phát triển",
+          "max_score": 20,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 3,
+          "description": "Mức độ hoàn thiện; khả năng triển khai; nguồn lực, chi phí cơ bản; rủi ro; khả năng mở rộng/nhân rộng."
+        },
+        {
+          "id": "a61918b8-c84b-4aa2-a01e-c553c9eef351",
+          "name": "Tính mới, sáng tạo và mức độ làm chủ công nghệ, phương pháp hoặc mô hình đổi mới",
+          "max_score": 30,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 5,
+          "description": "Điểm mới, khác biệt; mức độ làm chủ công nghệ, phương pháp hoặc mô hình đổi mới phù hợp với đặc thù lĩnh vực; khả năng tạo giá trị mới hoặc cải tiến đáng kể so với giải pháp hiện có."
+        },
+        {
+          "id": "2e0344bb-fac5-48c9-a934-ffb3b7235bd0",
+          "name": "Tính khả thi và tiềm năng phát triển",
+          "max_score": 20,
+          "parent_id": null,
+          "sort_order": 2,
+          "audience_id": 4,
+          "description": "Điểm mới, khác biệt; mức độ làm chủ công nghệ, phương pháp hoặc mô hình đổi mới phù hợp với đặc thù lĩnh vực; khả năng tạo giá trị mới hoặc cải tiến đáng kể so với giải pháp hiện có."
+        },
+        {
+          "id": "d0f1470a-ca08-44ba-b759-a8b55b8db7d7",
+          "name": "Tính mới, sáng tạo và mức độ làm chủ công nghệ, phương pháp hoặc mô hình đổi mới",
+          "max_score": 30,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 2,
+          "description": "Điểm mới, khác biệt; mức độ làm chủ công nghệ, phương pháp hoặc mô hình đổi mới phù hợp với đặc thù lĩnh vực; khả năng tạo giá trị mới hoặc cải tiến đáng kể so với giải pháp hiện có."
+        },
+        {
+          "id": "a6e3c9bd-3604-4f2f-8e5e-31390e6d72dc",
+          "name": "Tính mới, sáng tạo và mức độ làm chủ công nghệ, phương pháp hoặc mô hình đổi mới",
+          "max_score": 30,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 3,
+          "description": "Điểm mới, khác biệt; mức độ làm chủ công nghệ, phương pháp hoặc mô hình đổi mới phù hợp với đặc thù lĩnh vực; khả năng tạo giá trị mới hoặc cải tiến đáng kể so với giải pháp hiện có."
+        },
+        {
+          "id": "b314da14-6d54-4553-b364-c6bb92bdea03",
+          "name": "Sản phẩm minh chứng và chất lượng hồ sơ",
+          "max_score": 15,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 5,
+          "description": "Bản thuyết minh, video, poster/demo/prototype; dữ liệu, thử nghiệm, phản hồi hoặc minh chứng phù hợp; trình bày rõ ràng, trung thực."
+        },
+        {
+          "id": "cbd81abe-fd26-45aa-acef-7b62cde3d2b3",
+          "name": "Sản phẩm minh chứng và chất lượng hồ sơ",
+          "max_score": 15,
+          "parent_id": null,
+          "sort_order": 4,
+          "audience_id": 4,
+          "description": "Bản thuyết minh, video, poster/demo/prototype; dữ liệu, thử nghiệm, phản hồi hoặc minh chứng phù hợp; trình bày rõ ràng, trung thực."
+        },
+        {
+          "id": "5585cbbd-38c8-4979-8191-60deab6f360a",
+          "name": "Sản phẩm minh chứng và chất lượng hồ sơ",
+          "max_score": 15,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 2,
+          "description": "Bản thuyết minh, video, poster/demo/prototype; dữ liệu, thử nghiệm, phản hồi hoặc minh chứng phù hợp; trình bày rõ ràng, trung thực."
+        },
+        {
+          "id": "5f9f63c4-8895-4fa2-99bc-b0c261500c3f",
+          "name": "Sản phẩm minh chứng và chất lượng hồ sơ",
+          "max_score": 15,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 3,
+          "description": "Bản thuyết minh, video, poster/demo/prototype; dữ liệu, thử nghiệm, phản hồi hoặc minh chứng phù hợp; trình bày rõ ràng, trung thực."
+        },
+        {
+          "id": "33258527-2f72-4b7b-ad3c-97e99151a327",
+          "name": "Năng lực, mức độ làm chủ và đóng góp của đội ngũ",
+          "max_score": 15,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 5,
+          "description": "Phân công vai trò; phần việc trực tiếp của người học; khả năng giải thích, phản biện; tinh thần học hỏi, hợp tác và phát triển dự án."
+        },
+        {
+          "id": "f9ce1568-dd99-4882-8d1c-29926633f19e",
+          "name": "Năng lực, mức độ làm chủ và đóng góp của đội ngũ",
+          "max_score": 15,
+          "parent_id": null,
+          "sort_order": 5,
+          "audience_id": 4,
+          "description": "Phân công vai trò; phần việc trực tiếp của người học; khả năng giải thích, phản biện; tinh thần học hỏi, hợp tác và phát triển dự án."
+        },
+        {
+          "id": "c0aea682-d722-4763-8910-d55eac06dc6f",
+          "name": "Năng lực, mức độ làm chủ và đóng góp của đội ngũ",
+          "max_score": 15,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 2,
+          "description": "Phân công vai trò; phần việc trực tiếp của người học; khả năng giải thích, phản biện; tinh thần học hỏi, hợp tác và phát triển dự án."
+        },
+        {
+          "id": "4a7ac820-4694-43a3-9fe2-699efadd48ec",
+          "name": "Năng lực, mức độ làm chủ và đóng góp của đội ngũ",
+          "max_score": 15,
+          "parent_id": null,
+          "sort_order": 0,
+          "audience_id": 3,
+          "description": "Phân công vai trò; phần việc trực tiếp của người học; khả năng giải thích, phản biện; tinh thần học hỏi, hợp tác và phát triển dự án."
+        }
+      ],
+      "settings": []
+    },
+    {
+      "name": "Vòng chung kết",
+      "sort_order": 3,
+      "starts_at": null,
+      "ends_at": null,
+      "status": "draft",
+      "criteria": [],
+      "settings": []
+    }
+  ],
+  "settings": [
+    {
+      "group": "general",
+      "key": "site.name",
+      "value": "Dean1665"
+    },
+    {
+      "group": "general",
+      "key": "site.favicon_image_id",
+      "value": "2"
+    },
+    {
+      "group": "header",
+      "key": "header.left_logo_image_id",
+      "value": "1"
+    },
+    {
+      "group": "header",
+      "key": "header.right_logo_image_id",
+      "value": "3"
+    },
+    {
+      "group": "home_intro",
+      "key": "home.intro.title",
+      "value": "Giới thiệu đề án 1665"
+    },
+    {
+      "group": "home_intro",
+      "key": "home.intro.content",
+      "value": "Website dean1665.vn là cổng thông tin chính thức của Bộ Giáo dục và Đào tạo nhằm hỗ trợ hoạt động Khởi nghiệp của học sinh, sinh viên trong khuôn khổ đề án “Hỗ trợ học sinh, sinh viên khởi nghiệp đến năm 2025” của Thủ tướng Chính phủ (Đề án 1665). Cung cấp thông tin chính xác, kịp thời về hoạt động của Đề án 1665, là cầu nối hữu ích giúp học sinh sinh viên có cơ hội tham gia vào Hành trình Khởi nghiệp. Đề án “Hỗ trợ học sinh sinh viên khởi nghiệp đến năm 2025” (gọi tắt là Đề án 1665) được Thủ tướng Chính phủ ký quyết định ban hành ngày 30/10/2017 giao Bộ Giáo dục và Đào tạo chủ trì thực hiện."
+    },
+    {
+      "group": "home_intro",
+      "key": "home.intro.media_type",
+      "value": "video"
+    },
+    {
+      "group": "home_intro",
+      "key": "home.intro.image_id",
+      "value": "4"
+    },
+    {
+      "group": "home_intro",
+      "key": "home.intro.video_url",
+      "value": "https://www.youtube.com/watch?v=pkQgXPJA-3s&t=8s"
+    },
+    {
+      "group": "home_intro",
+      "key": "home.intro.button_text",
+      "value": "Xem thêm"
+    },
+    {
+      "group": "home_intro",
+      "key": "home.intro.button_url",
+      "value": "/gioi-thieu"
+    },
+    {
+      "group": "seo",
+      "key": "seo.home.title",
+      "value": ""
+    },
+    {
+      "group": "seo",
+      "key": "seo.home.description",
+      "value": ""
+    },
+    {
+      "group": "seo",
+      "key": "seo.home.image_id",
+      "value": ""
+    },
+    {
+      "group": "seo",
+      "key": "seo.news.title",
+      "value": ""
+    },
+    {
+      "group": "seo",
+      "key": "seo.news.description",
+      "value": ""
+    },
+    {
+      "group": "seo",
+      "key": "seo.news.image_id",
+      "value": ""
+    },
+    {
+      "group": "seo",
+      "key": "seo.contact.title",
+      "value": ""
+    },
+    {
+      "group": "seo",
+      "key": "seo.contact.description",
+      "value": ""
+    },
+    {
+      "group": "seo",
+      "key": "seo.contact.image_id",
+      "value": ""
+    },
+    {
+      "group": "menu",
+      "key": "menu.items",
+      "value": "[{\"id\":\"about\",\"label\":\"Giới thiệu\",\"url\":\"/gioi-thieu\",\"parent_id\":null,\"enabled\":true,\"order\":0},{\"id\":\"news\",\"label\":\"Tin tức\",\"url\":\"/tin-tuc-su-kien\",\"parent_id\":null,\"enabled\":true,\"order\":1},{\"id\":\"submissions\",\"label\":\"Nộp bài\",\"url\":\"/nop-bai\",\"parent_id\":null,\"enabled\":true,\"order\":2},{\"id\":\"account\",\"label\":\"Tài khoản\",\"url\":\"/tai-khoan\",\"parent_id\":null,\"enabled\":true,\"order\":3},{\"id\":\"judging_competition_1\",\"label\":\"Chấm thi - SVS 2027\",\"url\":\"/cham-thi/svs-2027\",\"parent_id\":null,\"enabled\":true,\"order\":4}]"
+    },
+    {
+      "group": "menu",
+      "key": "menu.excluded_judge_competitions",
+      "value": "[]"
+    }
+  ],
+  "media": [
+    {
+      "id": 1,
+      "disk": "uploads",
+      "path": "media/2026/11/829fc006-dacc-47d0-b19c-4997dac2ed0f.png",
+      "name": "logo1",
+      "file_name": "logo1.png",
+      "mime_type": "image/png",
+      "size": 74359,
+      "alt_text": "Hình ảnh logo1 – Nông sản Việt Nam"
+    },
+    {
+      "id": 2,
+      "disk": "uploads",
+      "path": "media/2026/11/7d0789db-a266-46a1-ae0c-7bc57720f1e2.jpg",
+      "name": "images",
+      "file_name": "images.jpeg",
+      "mime_type": "image/jpeg",
+      "size": 30765,
+      "alt_text": "Hình ảnh images – Nông sản Việt Nam"
+    },
+    {
+      "id": 3,
+      "disk": "uploads",
+      "path": "media/2026/11/f5344c99-d07e-47c7-87f1-a5f096c801c4.png",
+      "name": "logo1",
+      "file_name": "logo1.png",
+      "mime_type": "image/png",
+      "size": 74359,
+      "alt_text": "Hình ảnh logo1 – Nông sản Việt Nam"
+    },
+    {
+      "id": 4,
+      "disk": "public",
+      "path": "media/2026/11/e2fbf98a-9c24-4ae9-a36b-616bf186af6d.jpg",
+      "name": "banner-1",
+      "file_name": "banner-1.jpg",
+      "mime_type": "image/jpeg",
+      "size": 12723389,
+      "alt_text": "Ảnh banner"
+    }
+  ]
+}

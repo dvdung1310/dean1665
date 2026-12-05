@@ -300,11 +300,41 @@ document.querySelector('.banner-quick-add')?.addEventListener('submit',event=>{
     button.querySelector('i').className='fa-solid fa-spinner fa-spin';
 });
 
-document.querySelectorAll('.admin-nav-toggle').forEach(toggle=>toggle.addEventListener('click',()=>{
-    const group=toggle.closest('.admin-nav-group');
-    const isOpen=group.classList.toggle('open');
-    toggle.setAttribute('aria-expanded',String(isOpen));
-}));
+const adminNav = document.querySelector('.admin-nav');
+if (adminNav) {
+    const revealNavItem = item => {
+        const navBounds = adminNav.getBoundingClientRect();
+        const itemBounds = item.getBoundingClientRect();
+        if (itemBounds.top < navBounds.top) {
+            adminNav.scrollTop -= navBounds.top - itemBounds.top;
+        } else if (itemBounds.bottom > navBounds.bottom) {
+            adminNav.scrollTop += itemBounds.bottom - navBounds.bottom;
+        }
+    };
+
+    const setNavGroupOpen = (group, open) => {
+        group.classList.toggle('open', open);
+        group.querySelector('.admin-nav-toggle').setAttribute('aria-expanded', String(open));
+    };
+
+    adminNav.querySelectorAll('.admin-nav-toggle').forEach(toggle => {
+        toggle.addEventListener('click', () => {
+            const group = toggle.closest('.admin-nav-group');
+            const open = !group.classList.contains('open');
+            adminNav.querySelectorAll('.admin-nav-group.open').forEach(other => {
+                if (other !== group) setNavGroupOpen(other, false);
+            });
+            setNavGroupOpen(group, open);
+            requestAnimationFrame(() => {
+                const item = group.offsetHeight <= adminNav.clientHeight ? group : toggle;
+                revealNavItem(item);
+            });
+        });
+    });
+
+    const activeItem = adminNav.querySelector('a.active');
+    if (activeItem) requestAnimationFrame(() => revealNavItem(activeItem));
+}
 
 const adminSideCollapse=document.querySelector('.admin-side-collapse');
 if(adminSideCollapse){
@@ -332,6 +362,32 @@ if(mediaUploadSection)mediaUploadSection.id='upload-media';
 const mediaLibrarySection=document.querySelector('.media-library');
 if(mediaLibrarySection)mediaLibrarySection.id='media-library';
 
+document.querySelectorAll('.media-asset-url').forEach(field => {
+    const input = field.querySelector('input');
+    const button = field.querySelector('button');
+    const icon = button.querySelector('i');
+    const status = field.querySelector('[role="status"]');
+    let resetIcon;
+
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+        status.textContent = '';
+        try {
+            await navigator.clipboard.writeText(input.value);
+            status.textContent = 'Đã sao chép đường dẫn ảnh.';
+            icon.className = 'fa-solid fa-check';
+            clearTimeout(resetIcon);
+            resetIcon = setTimeout(() => {
+                icon.className = 'fa-regular fa-copy';
+            }, 1500);
+        } catch {
+            input.focus();
+            input.select();
+            status.textContent = 'Đã chọn đường dẫn ảnh. Bạn có thể sao chép thủ công.';
+        }
+    });
+});
+
 document.querySelectorAll('.inline-image-upload').forEach(button=>{
     const field=button.closest('.compact-image-field');
     const input=field.querySelector('.inline-image-input');
@@ -356,3 +412,51 @@ if(introMediaType){
     const syncIntroMedia=()=>{const video=introMediaType.value==='video';document.querySelector('[data-intro-image-field]').hidden=video;document.querySelector('[data-intro-video-field]').hidden=!video};
     introMediaType.addEventListener('change',syncIntroMedia);syncIntroMedia();
 }
+
+document.querySelectorAll('.judge-login-page input[name="password"], [data-judge-password-edit] input[type="password"]').forEach(judgePasswordInput => {
+    const wrapper=document.createElement('span');
+    wrapper.className='judge-password-field';
+    judgePasswordInput.parentNode.insertBefore(wrapper,judgePasswordInput);
+    wrapper.appendChild(judgePasswordInput);
+    const toggle=document.createElement('button');
+    toggle.type='button';
+    toggle.className='judge-password-toggle';
+    const fieldName = judgePasswordInput.name === 'password_confirmation' ? 'mật khẩu xác nhận' : 'mật khẩu';
+    toggle.setAttribute('aria-label', `Hiện ${fieldName}`);
+    toggle.setAttribute('aria-pressed','false');
+    toggle.innerHTML='<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+    toggle.addEventListener('click',()=>{
+        const visible=judgePasswordInput.type==='text';
+        judgePasswordInput.type=visible?'password':'text';
+        toggle.setAttribute('aria-label', `${visible ? 'Hiện' : 'Ẩn'} ${fieldName}`);
+        toggle.setAttribute('aria-pressed',String(!visible));
+        toggle.innerHTML=`<i class="fa-regular ${visible?'fa-eye':'fa-eye-slash'}" aria-hidden="true"></i>`;
+        judgePasswordInput.focus();
+    });
+    wrapper.appendChild(toggle);
+});
+
+document.querySelectorAll('.judge-score-panel form').forEach(form=>{
+    const criteria=form.querySelector('.judge-criteria-inputs');
+    const inputs=[...form.querySelectorAll('input[name^="criteria_scores"],select[name^="criteria_scores"]')];
+    const maxOf=input=>Number(input.dataset.max??input.max);
+    if(!criteria||!inputs.length)return;
+    const total=document.createElement('div');
+    total.className='judge-live-total';
+    total.innerHTML='<span><small>TỔNG ĐIỂM</small><b data-live-score>0,00</b></span><em>trên <strong data-live-max>0,00</strong> điểm</em>';
+    criteria.after(total);
+    const format=value=>Number(value).toLocaleString('vi-VN',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const maximum=inputs.reduce((sum,input)=>sum+(maxOf(input)||0),0);
+    total.querySelector('[data-live-max]').textContent=format(maximum);
+    inputs.forEach(input=>{const error=document.createElement('small');error.className='judge-score-error';error.hidden=true;input.closest('label')?.appendChild(error)});
+    const update=()=>{
+        let invalid=false;
+        inputs.forEach(input=>{const value=Number(input.value),limit=maxOf(input),over=input.value!==''&&value>limit;const error=input.closest('label')?.querySelector('.judge-score-error');input.classList.toggle('score-invalid',over);input.setCustomValidity(over?`Điểm không được vượt quá ${format(limit)}.`:'');if(error){error.textContent=over?`Điểm tối đa của tiêu chí này là ${format(limit)}.`:'';error.hidden=!over}invalid=invalid||over});
+        const score=inputs.reduce((sum,input)=>sum+(Number(input.value)||0),0);
+        total.querySelector('[data-live-score]').textContent=format(score);
+        total.classList.toggle('score-invalid',invalid);
+        const submit=form.querySelector(':scope>button');if(submit)submit.disabled=invalid||!inputs.length;
+    };
+    inputs.forEach(input=>{input.addEventListener('input',update);input.addEventListener('change',update)});
+    update();
+});

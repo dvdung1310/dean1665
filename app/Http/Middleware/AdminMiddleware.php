@@ -10,7 +10,17 @@ class AdminMiddleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless($request->user()?->canAccessAdmin(), 403);
+        $user = $request->user();
+        $judgeSession = $request->session()->get('staff_judge_login');
+
+        if ($judgeSession && $user?->is_judge && $request->isMethodSafe() && !$request->expectsJson()) {
+            return response()->view('auth.judge-admin-access', [
+                'canAccessAdmin' => $user->canAccessAdmin(),
+            ], 403)->header('Cache-Control', 'no-store');
+        }
+
+        abort_unless($user?->canAccessAdmin() && !$judgeSession, 403);
+
         return $next($request);
     }
 }

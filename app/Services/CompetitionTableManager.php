@@ -4,12 +4,14 @@ namespace App\Services;
 
 use App\Models\Competition;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 class CompetitionTableManager
 {
-    public const TABLES = ['documents','scores','judge_round','judges','rounds','members','projects'];
+    public const TABLES = ['documents','scores','project_judge','judge_round','judges','rounds','members','projects'];
+    public const DEFAULT_ROUNDS = ['Vòng cơ sở','Vòng bán kết','Vòng chung kết'];
 
     public function provision(Competition $competition): void
     {
@@ -22,6 +24,7 @@ class CompetitionTableManager
             Schema::create($prefix.'projects', function (Blueprint $table) {
                 $table->id(); $table->string('code')->unique(); $table->string('title');
                 $table->unsignedBigInteger('category_id')->nullable()->index(); $table->unsignedBigInteger('audience_id')->nullable()->index();
+                $table->unsignedBigInteger('current_round_id')->nullable()->index();
                 $table->text('summary')->nullable(); $table->string('status')->default('draft')->index();
                 $table->unsignedBigInteger('submitted_by')->nullable()->index(); $table->timestamp('submitted_at')->nullable()->index();
                 $table->json('data')->nullable(); $table->timestamps();
@@ -46,6 +49,12 @@ class CompetitionTableManager
                 $table->foreignId('round_id')->constrained($prefix.'rounds')->cascadeOnDelete();
                 $table->primary(['judge_id','round_id']);
             });
+            Schema::create($prefix.'project_judge', function (Blueprint $table) use ($prefix) {
+                $table->foreignId('project_id')->constrained($prefix.'projects')->cascadeOnDelete();
+                $table->foreignId('judge_id')->constrained($prefix.'judges')->cascadeOnDelete();
+                $table->timestamps();
+                $table->primary(['project_id','judge_id']);
+            });
             Schema::create($prefix.'scores', function (Blueprint $table) use ($prefix) {
                 $table->id(); $table->foreignId('project_id')->constrained($prefix.'projects')->cascadeOnDelete();
                 $table->foreignId('round_id')->constrained($prefix.'rounds')->cascadeOnDelete();
@@ -60,6 +69,7 @@ class CompetitionTableManager
                 $table->string('mime_type')->nullable(); $table->unsignedBigInteger('size')->default(0); $table->timestamps();
                 $table->index(['project_id','mime_type']);
             });
+            $this->ensureDefaultRounds($prefix.'rounds');
         } catch (\Throwable $exception) {
             $this->dropByPrefix($prefix);
             throw $exception;
@@ -88,6 +98,22 @@ class CompetitionTableManager
     }
 
     private function prefix(int $id): string { return 'competition_'.$id.'_'; }
+    public function ensureDefaultRounds(string $table): void
+    {
+        $now=now();
+        foreach(self::DEFAULT_ROUNDS as $index=>$name){
+            if (DB::table($table)->where('name',$name)->exists()) continue;
+            DB::table($table)->insert([
+                'name'=>$name,
+                'sort_order'=>($index+1)*10,
+                'status'=>'draft',
+                'criteria'=>json_encode([],JSON_UNESCAPED_UNICODE),
+                'settings'=>json_encode([],JSON_UNESCAPED_UNICODE),
+                'created_at'=>$now,
+                'updated_at'=>$now,
+            ]);
+        }
+    }
     private function assertPrefix(string $prefix): void
     {
         if (!preg_match('/^competition_[1-9][0-9]*_$/',$prefix)) throw new RuntimeException('Tiền tố bảng cuộc thi không hợp lệ.');

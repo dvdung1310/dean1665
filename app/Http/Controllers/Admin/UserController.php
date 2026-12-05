@@ -51,6 +51,7 @@ class UserController extends Controller
         unset($data['roles']);
         $data['password'] = Hash::make($data['password']);
         $data['is_admin'] = false;
+        $data['is_judge'] = (bool) ($data['is_judge'] ?? false);
         $user = User::create($data);
         $user->roles()->sync($roles);
         return redirect()->route('admin.users.index')->with('success', 'Đã tạo tài khoản.');
@@ -69,6 +70,7 @@ class UserController extends Controller
         unset($data['roles']);
         if (empty($data['password'])) unset($data['password']);
         else $data['password'] = Hash::make($data['password']);
+        $data['is_judge'] = (bool) ($data['is_judge'] ?? false);
         $user->update($data);
         if (!$user->is_admin) $user->roles()->sync($roles);
         return redirect()->route('admin.users.index')->with('success', 'Đã cập nhật tài khoản.');
@@ -91,7 +93,8 @@ class UserController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users')->ignore($user?->id)],
-            'password' => [$user?->exists ? 'nullable' : 'required', 'string', 'min:8', 'confirmed'],
+            'password' => [$user?->exists ? 'nullable' : 'required', 'confirmed', ...\App\Support\StaffPassword::rules()],
+            'is_judge' => ['nullable', 'boolean'],
             'roles' => ['nullable', 'array'],
             'roles.*' => ['integer', 'exists:roles,id'],
         ]);

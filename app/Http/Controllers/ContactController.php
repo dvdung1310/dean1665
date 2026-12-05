@@ -25,13 +25,15 @@ class ContactController extends Controller
         ]);
 
         $contact = ContactMessage::create($data);
-        $recipient = config('mail.from.address') ?: 'congtytdfoods@gmail.com';
+        $recipient = config('mail.from.address');
 
-        try {
-            Mail::to($recipient)->send(new ContactMessageNotification($contact));
-            $contact->update(['mail_sent_at' => now()]);
-        } catch (\Throwable $e) {
-            report($e);
+        if (filled($recipient)) {
+            try {
+                Mail::to($recipient)->send(new ContactMessageNotification($contact));
+                $contact->update(['mail_sent_at' => now()]);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return back()->with('contact_success', 'Cảm ơn bạn! Thông tin đã được ghi nhận, chúng tôi sẽ liên hệ lại sớm nhất.');
