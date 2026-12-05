@@ -22,7 +22,7 @@ Route::get('/tin-tuc-su-kien/{post:slug}', [HomeController::class,'post'])->name
 Route::get('/hinh-anh', [HomeController::class,'gallery'])->name('gallery');
 Route::get('/hinh-anh/{galleryCategory}', [HomeController::class,'galleryCategory'])->name('gallery.category');
 Route::get('/hinh-anh/{galleryCategory}/{item}', [HomeController::class,'galleryItem'])->name('gallery.item');
-Route::view('/lien-he', 'contact')->name('contact');
+Route::get('/lien-he', [ContactController::class, 'index'])->name('contact');
 Route::post('/lien-he', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 Route::get('/tai-khoan', fn () => auth('submitter')->check() ? redirect()->route('portal.projects') : redirect()->route('portal.login'))->name('account');
 Route::get('/nop-bai',[SubmissionController::class,'index'])->name('submissions.index');
@@ -87,6 +87,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(func
     Route::delete('honors/{honor}/individuals/{individual}', [\App\Http\Controllers\Admin\HonorIndividualController::class, 'destroy'])->name('honors.individuals.destroy')->middleware('permission:honors.content,honors.manage');
     Route::post('honor-types', [\App\Http\Controllers\Admin\HonorTypeController::class, 'store'])->name('honor-types.store')->middleware('permission:honors.content,honors.manage');
     Route::resource('business-categories', \App\Http\Controllers\Admin\BusinessCategoryController::class)->except('show')->middleware('permission:honors.content,honors.manage');
+    Route::resource('news-categories', \App\Http\Controllers\Admin\NewsCategoryController::class)->except('show')->middleware('permission:news.create,news.edit');
     Route::get('posts', [PostController::class, 'index'])->middleware('permission:news.view')->name('posts.index');
     Route::get('posts/create', [PostController::class, 'create'])->middleware('permission:news.create')->name('posts.create');
     Route::post('posts', [PostController::class, 'store'])->middleware('permission:news.create')->name('posts.store');
@@ -97,6 +98,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(func
         Route::get('contact-messages', [\App\Http\Controllers\Admin\ContactMessageController::class, 'index'])->name('contact-messages.index');
         Route::get('contact-messages/{contactMessage}', [\App\Http\Controllers\Admin\ContactMessageController::class, 'show'])->name('contact-messages.show');
         Route::put('contact-messages/{contactMessage}', [\App\Http\Controllers\Admin\ContactMessageController::class, 'update'])->name('contact-messages.update');
+        Route::delete('contact-messages/{contactMessage}', [\App\Http\Controllers\Admin\ContactMessageController::class, 'destroy'])->name('contact-messages.destroy');
     });
     Route::get('users', [UserController::class, 'index'])->middleware('permission:accounts.users.manage,accounts.manage')->name('users.index');
     Route::resource('users', UserController::class)->except(['index','show'])->middleware('permission:accounts.manage');

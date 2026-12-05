@@ -1,6 +1,162 @@
 @extends('layouts.admin')
-@section('title','Liên hệ '.$contactMessage->name)
+@section('title','Liên hệ: '.$contactMessage->name)
 @section('content')
-<div class="admin-title"><div><h1>{{ $contactMessage->name }}</h1><p>Gửi lúc {{ $contactMessage->created_at->format('d/m/Y H:i') }}</p></div><a class="admin-back-btn" href="{{ route('admin.contact-messages.index') }}"><i class="fa-solid fa-arrow-left"></i> Quay lại</a></div>
-<div class="admin-order-grid"><section class="panel"><h2>Nội dung liên hệ</h2><dl class="order-info"><div><dt>Họ và tên</dt><dd>{{ $contactMessage->name }}</dd></div><div><dt>Số điện thoại</dt><dd><a href="tel:{{ $contactMessage->phone }}">{{ $contactMessage->phone }}</a></dd></div><div><dt>Email</dt><dd>@if($contactMessage->email)<a href="mailto:{{ $contactMessage->email }}">{{ $contactMessage->email }}</a>@else — @endif</dd></div><div><dt>Thông báo mail</dt><dd>{{ $contactMessage->mail_sent_at ? 'Đã gửi lúc '.$contactMessage->mail_sent_at->format('d/m/Y H:i') : 'Chưa gửi được' }}</dd></div></dl><div class="description">{!! nl2br(e($contactMessage->message)) !!}</div></section><aside><form class="panel order-update-form" method="post" action="{{ route('admin.contact-messages.update',$contactMessage) }}">@csrf @method('put')<h2>Xử lý liên hệ</h2><label>Trạng thái<select name="status"><option value="new" @selected($contactMessage->status==='new')>Mới</option><option value="read" @selected($contactMessage->status==='read')>Đã xem</option><option value="replied" @selected($contactMessage->status==='replied')>Đã phản hồi</option></select></label><button class="btn">Cập nhật</button></form></aside></div>
+
+<div class="admin-title">
+    <div>
+        <h1>{{ $contactMessage->name }}</h1>
+        <p>Gửi lúc {{ $contactMessage->created_at->format('d/m/Y H:i') }}</p>
+    </div>
+    <a class="btn secondary" href="{{ route('admin.contact-messages.index') }}">
+        <i class="fa-solid fa-arrow-left"></i> Quay lại
+    </a>
+</div>
+
+<div class="admin-order-grid">
+    {{-- Cột trái: nội dung --}}
+    <section class="panel">
+        <h2>Thông tin liên hệ</h2>
+        <dl class="contact-info-grid">
+            <div class="info-row">
+                <dt>Họ và tên</dt>
+                <dd>{{ $contactMessage->name }}</dd>
+            </div>
+            <div class="info-row">
+                <dt>Số điện thoại</dt>
+                <dd><a href="tel:{{ $contactMessage->phone }}" style="color:#0b3d91;font-weight:600;">{{ $contactMessage->phone }}</a></dd>
+            </div>
+            <div class="info-row">
+                <dt>Email</dt>
+                <dd>
+                    @if($contactMessage->email)
+                        <a href="mailto:{{ $contactMessage->email }}" style="color:#0b3d91;font-weight:600;">{{ $contactMessage->email }}</a>
+                    @else <span style="color:#aaa;">—</span> @endif
+                </dd>
+            </div>
+            @if($contactMessage->address)
+            <div class="info-row">
+                <dt>Địa chỉ</dt>
+                <dd>{{ $contactMessage->address }}</dd>
+            </div>
+            @endif
+            @if($contactMessage->subject)
+            <div class="info-row">
+                <dt>Chủ đề</dt>
+                <dd><span class="user-role" style="background:#10b981;color:#fff;padding:4px 10px;border-radius:4px;font-size:12px;font-weight:600;">{{ $contactMessage->subject }}</span></dd>
+            </div>
+            @endif
+            @if($contactMessage->title)
+            <div class="info-row">
+                <dt>Tiêu đề</dt>
+                <dd style="font-weight:600;color:#1f2937;">{{ $contactMessage->title }}</dd>
+            </div>
+            @endif
+            <div class="info-row">
+                <dt>Thông báo mail</dt>
+                <dd>
+                    @if($contactMessage->mail_sent_at)
+                        <span style="color:#10b981;font-weight:600;">✓ Đã gửi lúc {{ $contactMessage->mail_sent_at->format('d/m/Y H:i') }}</span>
+                    @else
+                        <span style="color:#f59e0b;font-weight:600;">⚠ Chưa gửi được</span>
+                    @endif
+                </dd>
+            </div>
+        </dl>
+
+        <h2 style="margin-top:24px;padding-top:24px;border-top:1px solid #e5e7eb;">Nội dung</h2>
+        <div class="message-content">{{ $contactMessage->message }}</div>
+
+        {{-- Xóa --}}
+        <div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;">
+            <form method="POST" action="{{ route('admin.contact-messages.destroy',$contactMessage) }}"
+                  onsubmit="return confirm('Bạn có chắc muốn xóa liên hệ này không?')">
+                @csrf @method('DELETE')
+                <button type="submit" class="btn" style="background:#dc3545;border-color:#dc3545;">
+                    <i class="fa-solid fa-trash"></i> Xóa liên hệ này
+                </button>
+            </form>
+        </div>
+    </section>
+
+    {{-- Cột phải: xử lý --}}
+    <aside>
+        <form class="panel order-update-form" method="POST"
+              action="{{ route('admin.contact-messages.update',$contactMessage) }}">
+            @csrf @method('PUT')
+            <h2>Xử lý liên hệ</h2>
+            <label class="field">
+                Trạng thái
+                <select name="status">
+                    <option value="new"     @selected($contactMessage->status==='new')>🟡 Mới</option>
+                    <option value="read"    @selected($contactMessage->status==='read')>🔵 Đã xem</option>
+                    <option value="replied" @selected($contactMessage->status==='replied')>🟢 Đã phản hồi</option>
+                </select>
+            </label>
+            <button class="btn" style="width:100%;margin-top:12px;">Cập nhật trạng thái</button>
+        </form>
+
+        <section class="panel" style="margin-top:16px;">
+            <h2>Liên hệ nhanh</h2>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+                <a href="tel:{{ $contactMessage->phone }}"
+                   style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:#e7f4e9;color:#1a6e30;border-radius:6px;font-size:14px;font-weight:600;text-decoration:none;">
+                    <i class="fa-solid fa-phone"></i> {{ $contactMessage->phone }}
+                </a>
+                @if($contactMessage->email)
+                <a href="mailto:{{ $contactMessage->email }}"
+                   style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:#e7f0ff;color:#1a3a9e;border-radius:6px;font-size:14px;font-weight:600;text-decoration:none;">
+                    <i class="fa-solid fa-envelope"></i> {{ $contactMessage->email }}
+                </a>
+                @endif
+            </div>
+        </section>
+    </aside>
+</div>
+
+<style>
+.contact-info-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+}
+
+.info-row {
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.info-row:last-child {
+    border-bottom: none;
+}
+
+.info-row dt {
+    font-size: 13px;
+    font-weight: 600;
+    color: #6b7280;
+    margin: 0;
+}
+
+.info-row dd {
+    font-size: 14px;
+    color: #1f2937;
+    margin: 0;
+}
+
+.message-content {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 16px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    font-size: 14px;
+    color: #374151;
+    margin-top: 12px;
+}
+</style>
+
 @endsection

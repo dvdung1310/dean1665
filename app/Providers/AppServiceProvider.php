@@ -13,7 +13,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Load helper functions
+        require_once app_path('helpers.php');
     }
 
     /**
@@ -50,6 +51,34 @@ class AppServiceProvider extends ServiceProvider
                 }
             } catch (\Throwable) {}
             $view->with('adminCompetitions', $competitions);
+        });
+
+        // Share recent posts with the public navigation.
+        View::composer('layouts.app', function($view) {
+                try {
+                    if (!Schema::hasTable('news_categories')) {
+                        $view->with('headerNewsCategories', collect());
+                        $view->with('headerRecentPosts', collect());
+                        return;
+                    }
+                    $newsCategories = \App\Models\NewsCategory::where('is_active', true)
+                        ->whereNull('parent_id')
+                        ->orderBy('sort_order')
+                        ->get();
+
+                    $recentPosts = \App\Models\Post::with('featuredImage')
+                        ->where('status', 'published')
+                        ->where('published_at', '<=', now())
+                        ->orderBy('published_at', 'desc')
+                        ->limit(4)
+                        ->get();
+
+                    $view->with('headerNewsCategories', $newsCategories);
+                    $view->with('headerRecentPosts', $recentPosts);
+                } catch(\Throwable) {
+                    $view->with('headerNewsCategories', []);
+                    $view->with('headerRecentPosts', []);
+                }
         });
     }
 }

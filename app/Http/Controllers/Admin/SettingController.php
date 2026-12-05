@@ -26,7 +26,8 @@ class SettingController extends Controller
             'site_name'=>'required|max:150','favicon_image_id'=>'nullable|exists:media,id','header_left_logo_image_id'=>'nullable|exists:media,id','header_right_logo_image_id'=>'nullable|exists:media,id','seo.*.title'=>'nullable|max:180','seo.*.description'=>'nullable|max:320','seo.*.image_id'=>'nullable|exists:media,id',
             'intro.title'=>'nullable|max:180','intro.content'=>'nullable|max:3000','intro.media_type'=>'nullable|in:image,video','intro.image_id'=>'nullable|exists:media,id','intro.video_url'=>'nullable|url|max:500','intro.button_text'=>'nullable|max:80','intro.button_url'=>'nullable|max:500',
             'smtp.host'=>'nullable|max:180','smtp.port'=>'nullable|integer|min:1|max:65535','smtp.username'=>'nullable|max:180','smtp.password'=>'nullable|max:500','smtp.encryption'=>'nullable|in:tls,ssl,none','smtp.from_address'=>'nullable|email|max:180','smtp.from_name'=>'nullable|max:180',
-            'menu_items'=>'nullable|array|max:50','menu_items.*.id'=>'required|string|max:80','menu_items.*.label'=>'required|string|max:80','menu_items.*.url'=>'nullable|string|max:500','menu_items.*.parent_id'=>'nullable|string|max:80','menu_items.*.enabled'=>'nullable|boolean',
+            'menu.*.label'=>'nullable|max:80','menu.*.enabled'=>'nullable|boolean',
+            'contact.address'=>'nullable|max:255','contact.phone'=>'nullable|max:50','contact.email'=>'nullable|email|max:150','contact.map_embed'=>'nullable|max:2000','contact.description'=>'nullable|max:1000',
         ]);
         Setting::put('general','site.name',$data['site_name']);
         Setting::put('general','site.favicon_image_id',$data['favicon_image_id']??null);
@@ -45,6 +46,9 @@ class SettingController extends Controller
         $excludedJudgeMenuIds=$judgeMenuIds->diff($ids)->values()->all();
         Setting::put('menu','menu.items',json_encode($menuItems,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
         Setting::put('menu','menu.excluded_judge_competitions',json_encode($excludedJudgeMenuIds,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
+        foreach (['address', 'phone', 'email', 'map_embed', 'description'] as $field) {
+            Setting::put('contact', "contact.$field", data_get($data, "contact.$field"));
+        }
         return back()->with('success','Đã lưu cấu hình website.');
     }
 

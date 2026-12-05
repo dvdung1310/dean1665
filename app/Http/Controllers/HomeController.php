@@ -17,7 +17,9 @@ class HomeController extends Controller
     }
     public function about()
     {
-        return view('about');
+        return view('about', [
+            'banners' => Banner::with('image')->where('placement', 'about')->where('is_active', true)->orderBy('sort_order')->get(),
+        ]);
     }
     public function honors()
     {
@@ -113,9 +115,36 @@ class HomeController extends Controller
     public function post(Post $post)
     {
         abort_unless($post->status==='published' && $post->published_at?->isPast(),404);
-        $post->increment('views_count');
-        $post->load(['featuredImage','author']);
-        $related=Post::with('featuredImage')->published()->whereKeyNot($post->id)->latest('published_at')->take(3)->get();
+        $post->load(['featuredImage','author','attachments','newsCategory']);
+        
+        // Tăng lượt xem (1 session chỉ tính 1 lần)
+        $viewedKey = 'post_viewed_' . $post->id;
+        if (!session()->has($viewedKey)) {
+            $post->increment('views');
+            session()->put($viewedKey, true);
+        }
+        
+        // Lấy bài viết liên quan cùng danh mục
+        $related = Post::with('featuredImage')
+            ->published()
+            ->whereKeyNot($post->id)
+            ->when($post->news_category_id, fn($q) => $q->where('news_category_id', $post->news_category_id))
+            ->latest('published_at')
+            ->take(5)
+            ->get();
+        
+        // Nếu không đủ 5 bài cùng danh mục, lấy thêm bài mới nhất
+        if ($related->count() < 5) {
+            $additionalPosts = Post::with('featuredImage')
+                ->published()
+                ->whereKeyNot($post->id)
+                ->whereNotIn('id', $related->pluck('id'))
+                ->latest('published_at')
+                ->take(5 - $related->count())
+                ->get();
+            $related = $related->merge($additionalPosts);
+        }
+        
         return view('news.show',compact('post','related'));
     }
 }

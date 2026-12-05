@@ -12,7 +12,7 @@ if (mobileMenuButton && mobileMenu) {
         mobileMenuButton.querySelector('i')?.classList.toggle('fa-bars', !open);
         mobileMenuButton.querySelector('i')?.classList.toggle('fa-xmark', open);
         document.body.classList.toggle('mobile-menu-open', open);
-    };
+    };      
 
     mobileMenuButton.addEventListener('click', event => {
         event.stopPropagation();
@@ -59,13 +59,36 @@ document.querySelectorAll('.market-section .market-heading > a').forEach(link =>
     link.innerHTML = 'Xem tất cả <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>';
 });
 
-const mobileNavContainer = document.querySelector('.store-nav > .container');
-if (mobileNavContainer && !mobileNavContainer.querySelector('.mobile-nav-label')) {
-    mobileNavContainer.insertAdjacentHTML('afterbegin', '<span class="mobile-nav-label">Menu</span>');
-}
-
 const slugSource = document.querySelector('[data-slug-source]');
 const slugTarget = document.querySelector('[data-slug-target]');
+
+// Handle news megamenu hover
+document.querySelectorAll('.nav-dropdown').forEach(dropdown => {
+    const megamenu = dropdown.querySelector('.nav-megamenu');
+    if (!megamenu) return;
+
+    let hideTimer = null;
+
+    const showMenu = () => {
+        clearTimeout(hideTimer);
+        const rect = dropdown.getBoundingClientRect();
+        megamenu.style.display = 'grid';
+        megamenu.style.top = (rect.bottom + window.scrollY) + 'px';
+        megamenu.style.left = rect.left + 'px';
+    };
+
+    const hideMenu = () => {
+        hideTimer = setTimeout(() => {
+            megamenu.style.display = 'none';
+        }, 100);
+    };
+
+    dropdown.addEventListener('mouseenter', showMenu);
+    dropdown.addEventListener('mouseleave', hideMenu);
+    megamenu.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+    megamenu.addEventListener('mouseleave', hideMenu);
+});
+
 if (slugSource && slugTarget) {
     const slugify = value => value
         .trim()
