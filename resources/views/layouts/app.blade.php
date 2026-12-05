@@ -54,35 +54,6 @@
         <div class="header-logo-position header-logo-right">@if(filled($siteSettings['header.right_logo_url']??null))<img src="{{ $siteSettings['header.right_logo_url'] }}" alt="Logo phải">@endif</div>
     </div>
     <style>
-        /* Force nav-dropdown to display on all screens */
-        nav.store-nav .nav-links > .nav-dropdown {
-            display: flex !important;
-            align-items: stretch !important;
-            height: 48px !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            position: relative !important;
-        }
-
-        nav.store-nav .nav-links > .nav-dropdown > a {
-            display: flex !important;
-            align-items: center !important;
-            height: 100% !important;
-            padding: 0 25px !important;
-            color: white !important;
-            text-decoration: none !important;
-            font-size: 11px !important;
-            text-transform: uppercase !important;
-            font-weight: 700 !important;
-            transition: background 0.2s !important;
-        }
-
-        nav.store-nav .nav-links > .nav-dropdown > a:hover,
-        nav.store-nav .nav-links > .nav-dropdown > a.active {
-            background: #0b4fc9 !important;
-            color: white !important;
-        }
-
         /* Force overflow visible on parent containers */
         nav.store-nav,
         nav.store-nav > .container,
@@ -90,12 +61,14 @@
             overflow: visible !important;
         }
 
-        /* Megamenu - hidden by default, JS controls show/hide */
-        nav.store-nav .nav-links > .nav-dropdown > .nav-megamenu {
-            position: fixed !important;
+        /* Keep the news preview below the standard menu item. */
+        nav.store-nav .nav-links > .news-menu-item > .nav-megamenu {
+            position: absolute !important;
+            top: 100% !important;
+            left: 0 !important;
             width: 980px !important;
             max-width: 95vw !important;
-            display: none !important;
+            display: grid !important;
             grid-template-columns: repeat(4, 1fr) !important;
             gap: 16px !important;
             background: white !important;
@@ -104,6 +77,17 @@
             border-radius: 8px !important;
             overflow: hidden !important;
             z-index: 99999 !important;
+        }
+
+        nav.store-nav .nav-links > .news-menu-item:hover > .nav-megamenu,
+        nav.store-nav .nav-links > .news-menu-item:focus-within > .nav-megamenu {
+            max-height: 500px !important;
+            pointer-events: auto !important;
+            visibility: visible !important;
+        }
+
+        .news-menu-item > .news-mobile-submenu {
+            display: none !important;
         }
 
         .megamenu-post-card {
@@ -201,16 +185,19 @@
         }
 
         @media(max-width:1100px) {
-            nav.store-nav .nav-links > .nav-dropdown > .nav-megamenu {
+            nav.store-nav .nav-links > .news-menu-item > .nav-megamenu {
                 grid-template-columns: repeat(2, 1fr) !important;
                 width: 500px !important;
             }
         }
 
-        @media(max-width:600px) {
-            nav.store-nav .nav-links > .nav-dropdown > .nav-megamenu {
-                grid-template-columns: 1fr !important;
-                width: 320px !important;
+        @media(max-width:900px) {
+            nav.store-nav .nav-links > .news-menu-item > .nav-megamenu {
+                display: none !important;
+            }
+
+            .news-menu-item > .news-mobile-submenu {
+                display: block !important;
             }
         }
     </style>
@@ -221,8 +208,8 @@
             @foreach($mainMenu->whereNull('parent_id') as $menuItem)
                 @php($children=$mainMenu->where('parent_id',$menuItem['id']))
                 @if(($menuItem['id'] ?? null) === 'news')
-                <div class="nav-dropdown">
-                    <a class="{{ $menuActive($menuItem)?'active':'' }}" href="{{ $menuUrl($menuItem) }}">{{ $menuItem['label'] }}</a>
+                <div class="main-menu-item news-menu-item">
+                    <a class="{{ $menuActive($menuItem)?'active':'' }}" href="{{ $menuUrl($menuItem) }}">{{ $menuItem['label'] }}@if($children->isNotEmpty())<i class="fa-solid fa-chevron-down"></i>@endif</a>
                     <div class="nav-megamenu">
                         @foreach($children as $child)<a href="{{ $menuUrl($child) }}">{{ $child['label'] }}</a>@endforeach
                         @forelse($headerRecentPosts ?? [] as $recentPost)
@@ -231,6 +218,7 @@
                             <div class="megamenu-empty"><p>Chưa có bài viết mới</p></div>
                         @endforelse
                     </div>
+                    @if($children->isNotEmpty())<div class="main-submenu news-mobile-submenu">@foreach($children as $child)<a class="{{ $menuActive($child)?'active':'' }}" href="{{ $menuUrl($child) }}">{{ $child['label'] }}</a>@endforeach</div>@endif
                 </div>
                 @else
                 <div class="main-menu-item {{ $children->isNotEmpty()?'has-children':'' }}">
