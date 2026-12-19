@@ -78,10 +78,22 @@ class HomeController extends Controller
             'individuals' => $allIndividuals->sortBy('sort_order'),
         ]);
     }
-    public function news()
+    public function news(\Illuminate\Http\Request $request)
     {
-        $posts=Post::with(['featuredImage','author'])->published()->latest('published_at')->paginate(9);
-        return view('news.index',compact('posts'));
+        // ?category=slug: lọc theo danh mục đang hiển thị, gồm cả danh mục con.
+        $category=null;
+        if(filled($slug=$request->query('category'))){
+            $category=\App\Models\NewsCategory::active()->where('slug',$slug)->firstOrFail();
+        }
+        // ?q=từ khóa: tìm trong tiêu đề, tóm tắt, từ khóa và thẻ.
+        $search=$request->query('q');
+        $search=is_string($search)?mb_substr(\Illuminate\Support\Str::squish($search),0,100):'';
+        $posts=Post::with(['featuredImage','author','newsCategory'])->published()
+            ->when($search!=='',fn($query)=>$query->whereAny(['title','excerpt','keywords','tags'],'like','%'.addcslashes($search,'%_\\').'%'))
+            ->when($category,fn($query)=>$query->whereIn('news_category_id',$category->descendantIdsWithSelf()))
+            ->latest('published_at')->paginate(9)->withQueryString();
+        $categories=\App\Models\NewsCategory::active()->roots()->orderBy('sort_order')->orderBy('name')->get();
+        return view('news.index',compact('posts','category','categories','search'));
     }
     public function gallery()
     {
@@ -114,7 +126,7 @@ class HomeController extends Controller
     }
     public function post(Post $post)
     {
-        abort_unless($post->status==='published' && $post->published_at?->isPast(),404);
+        abort_unless($post->isVisible(),404);
         $post->load(['featuredImage','author','attachments','newsCategory']);
         
         // Tăng lượt xem (1 session chỉ tính 1 lần)

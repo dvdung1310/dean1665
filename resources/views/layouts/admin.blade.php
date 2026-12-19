@@ -83,9 +83,10 @@
             $canManageBanner = $menuUser->hasPermission('banners.manage') || $menuUser->hasPermission('honors.manage');
             $canManageMedia = collect(['media.manage', 'news.create', 'news.edit', 'honors.manage', 'videos.manage'])->contains(fn ($permission) => $menuUser->hasPermission($permission));
             $canManageSettings = $menuUser->hasPermission('system.settings.manage');
-            $systemMenuOpen = request()->routeIs('admin.banners.*', 'admin.media.*', 'admin.settings.*');
+            $canViewLogs = $menuUser->hasPermission('system.audit.view');
+            $systemMenuOpen = request()->routeIs('admin.banners.*', 'admin.media.*', 'admin.settings.*', 'admin.system-logs.*');
         @endphp
-        @if($canManageBanner || $canManageMedia || $canManageSettings)
+        @if($canManageBanner || $canManageMedia || $canManageSettings || $canViewLogs)
         <section class="admin-nav-group {{ $systemMenuOpen ? 'open' : '' }}">
             <button class="admin-nav-toggle" type="button" aria-expanded="{{ $systemMenuOpen ? 'true' : 'false' }}"><i class="fa-solid fa-database"></i><span>Hệ thống</span><i class="fa-solid fa-chevron-down nav-chevron"></i></button>
             <div class="admin-submenu">
@@ -94,6 +95,7 @@
                 @endif
                 @if($canManageMedia)<a class="{{ request()->routeIs('admin.media.*') ? 'active' : '' }}" href="{{ route('admin.media.index') }}">Thư viện ảnh</a>@endif
                 @if($canManageSettings)<a class="{{ request()->routeIs('admin.settings.*') ? 'active' : '' }}" href="{{ route('admin.settings.edit') }}">Cấu hình website</a>@endif
+                @if($canViewLogs)<a class="{{ request()->routeIs('admin.system-logs.*') ? 'active' : '' }}" href="{{ route('admin.system-logs.index') }}">Nhật ký hệ thống</a>@endif
             </div>
         </section>
         @endif

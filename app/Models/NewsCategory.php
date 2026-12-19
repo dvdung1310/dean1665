@@ -36,6 +36,18 @@ class NewsCategory extends Model
         return $query->whereNull('parent_id');
     }
 
+    /** id của danh mục này và mọi danh mục con cháu. */
+    public function descendantIdsWithSelf(): array
+    {
+        $ids = [$this->id];
+        $level = [$this->id];
+        while ($level) {
+            $level = static::whereIn('parent_id', $level)->whereNotIn('id', $ids)->pluck('id')->all();
+            $ids = array_merge($ids, $level);
+        }
+        return array_map('intval', $ids);
+    }
+
     /**
      * Lấy toàn bộ cây danh mục dạng flat với indent prefix
      * Dùng để render <select> đa cấp

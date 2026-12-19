@@ -1,0 +1,28 @@
+/* Chọn đối tượng dự thi (nhiều) và Tỉnh/Thành phố / trường: trang nộp bài và trang sửa dự án. */
+.institution-options{position:absolute;inset-inline:0;top:calc(100% + 6px);z-index:20;max-height:16rem;overflow:auto;padding:6px;background:#fff;border:1px solid #d0d9e6;border-radius:10px;box-shadow:0 12px 28px rgba(16,40,80,.14),0 2px 6px rgba(16,40,80,.06)}
+.institution-options [data-institution-id]{display:block;width:100%;margin:0;padding:9px 12px;border:0;border-radius:7px;background:transparent;color:#1f2a44;font:inherit;text-align:left;cursor:pointer;transition:background .15s,color .15s}
+.institution-options [data-institution-id]+[data-institution-id]{margin-top:2px}
+.institution-options [data-institution-id]:hover,.institution-options [data-institution-id]:focus-visible{background:#eaf1fb;color:#0b4a9e;outline:none}
+.institution-options [data-institution-empty]{margin:0;padding:10px 12px;color:#667085;font-style:italic}
+.institution-options::-webkit-scrollbar{width:8px}
+.institution-options::-webkit-scrollbar-thumb{background:#c5cfdc;border-radius:8px;border:2px solid #fff}
+.institution-options::-webkit-scrollbar-track{background:transparent}
+.audience-picker{display:flex;flex-direction:column;gap:6px;color:#344054;font-size:12px;font-weight:700}
+.audience-picker__label small{font-size:11px;font-weight:500;color:#667085}
+.audience-picker__options{display:flex;flex-wrap:nowrap;gap:6px}
+@media(max-width:750px){.audience-picker__options{flex-wrap:wrap}}
+.submission-grid label.audience-chip{flex:1 1 0;min-width:0;justify-content:center;white-space:nowrap;display:inline-flex!important;flex-direction:row!important;align-items:center;gap:6px!important;box-sizing:border-box;min-height:39px;margin:0;padding:8px 8px;border:1px solid #98a2b3!important;border-radius:8px!important;background:#fff;color:#344054;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.submission-grid label.audience-chip:hover{border-color:#0b4a9e!important}
+.submission-grid label.audience-chip input[type=checkbox]{appearance:auto!important;-webkit-appearance:checkbox!important;display:inline-block!important;flex:none;width:16px!important;height:16px!important;margin:0!important;padding:0!important;border:1px solid #667085!important;border-radius:3px!important;accent-color:#0b4a9e;cursor:pointer;opacity:1!important;position:static!important}
+.submission-grid label.audience-chip:has(input:checked){border-color:#0b4a9e!important;background:#eaf1fb;color:#0b4a9e}
+.submission-grid label.audience-chip:has(input:focus-visible){box-shadow:0 0 0 3px rgba(11,74,158,.18)}
+#institution-search:focus{outline:none;border-color:#0b4a9e!important;box-shadow:0 0 0 3px rgba(11,74,158,.15)}
+.institution-options .institution-add{position:sticky;bottom:-6px;margin:6px -6px -6px;padding:10px 12px;background:#f7f9fc;border-top:1px solid #dbe3ed!important;color:#475467;font-size:12px;font-weight:500}
+.institution-options .institution-add[hidden]{display:none}
+.institution-add>div{display:flex;gap:8px;margin-top:7px}
+.institution-options .institution-add input{flex:1;min-width:0;width:auto;height:38px;box-sizing:border-box;margin:0;padding:0 11px;border:1px solid #98a2b3!important;border-radius:7px!important;background:#fff;color:#1f2a44;font:inherit;font-size:13px}
+.institution-options .institution-add input:focus{outline:none;border-color:#0b4a9e!important;box-shadow:0 0 0 3px rgba(11,74,158,.15)}
+.institution-options .institution-add button{flex:none;height:38px;margin:0;padding:0 18px;border:0;border-radius:7px!important;background:#0b3d91;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.institution-options .institution-add button:hover,.institution-options .institution-add button:focus-visible{background:#072d6d}
+.institution-new-note{display:block;margin-top:6px;color:#067647;font-size:12px;font-weight:600}
+.institution-new-note[hidden]{display:none}

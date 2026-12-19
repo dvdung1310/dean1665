@@ -71,7 +71,7 @@ class MediaController extends Controller
             DB::table('posts')->where('featured_image_id', $medium->id)->exists() ? 'bài viết' : null,
             DB::table('banners')->where('image_id', $medium->id)->exists() ? 'banner' : null,
             DB::table('competitions')->where('image_id', $medium->id)->exists() ? 'cuộc thi' : null,
-            DB::table('settings')->whereIn('key', ['site.favicon_image_id', 'header.left_logo_image_id', 'header.right_logo_image_id', 'home.intro.image_id', 'seo.home.image_id', 'seo.news.image_id', 'seo.contact.image_id'])
+            DB::table('settings')->whereIn('key', ['site.favicon_image_id', 'header.brand_logo_image_id', 'header.left_logo_image_id', 'header.right_logo_image_id', 'home.intro.image_id', 'seo.home.image_id', 'seo.news.image_id', 'seo.contact.image_id'])
                 ->where('value', (string) $medium->id)->exists() ? 'cấu hình website' : null,
         ])->filter()->values();
 

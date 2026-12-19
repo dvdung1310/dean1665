@@ -5,12 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Xác thực đăng nhập · Dean1665</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('judge.login-styles')
 </head>
 <body class="judge-login-page">
 <main>
     <section class="judge-login-intro">
-        <a href="{{ route('home') }}">Dean1665</a>
-        <h1>Xác thực đăng nhập</h1>
+        @include('judge.login-logo')
+        <div>
+            <span>Bảo mật tài khoản</span>
+            <h1>Xác thực đăng nhập</h1>
+            <p>Bước này giúp bảo vệ tài khoản của bạn. Không chia sẻ mã xác thực hoặc mật khẩu cho người khác.</p>
+        </div>
     </section>
     <form method="post" action="{{ route('staff.otp') }}">
         @csrf

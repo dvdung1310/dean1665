@@ -1,0 +1,19 @@
+{
+    "Showing": "Hiển thị",
+    "to": "đến",
+    "of": "trong",
+    "results": "kết quả",
+    "Pagination Navigation": "Phân trang",
+    "Go to page :page": "Đến trang :page",
+    "Unauthorized": "Bạn chưa đăng nhập",
+    "Payment Required": "Yêu cầu thanh toán",
+    "Forbidden": "Bạn không có quyền truy cập",
+    "Not Found": "Không tìm thấy trang",
+    "Page Expired": "Phiên làm việc đã hết hạn, vui lòng tải lại trang",
+    "Too Many Requests": "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
+    "Server Error": "Máy chủ gặp lỗi",
+    "Service Unavailable": "Website đang bảo trì",
+    "The given data was invalid.": "Dữ liệu không hợp lệ.",
+    "(and :count more error)": "(và :count lỗi khác)",
+    "(and :count more errors)": "(và :count lỗi khác)"
+}

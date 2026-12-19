@@ -5,12 +5,12 @@
 <section class="judge-account-panel">
  <form class="judge-account-search" method="get"><i class="fa-solid fa-magnifying-glass"></i><input name="q" value="{{ request('q') }}" placeholder="Tìm theo họ tên hoặc email"><button>Lọc</button>@if(request('q'))<a href="{{ route('admin.judge-accounts.index') }}">Đặt lại</a>@endif</form>
  <div class="judge-account-result">Có <b>{{ $judges->total() }}</b> tài khoản cán bộ chấm thi</div>
- <div class="judge-account-table"><table><thead><tr><th>STT</th><th>Họ và tên</th><th>Email đăng nhập</th><th>Vai trò và phạm vi</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>@forelse($judges as $judge)<tr><td>{{ ($judges->firstItem()??1)+$loop->index }}</td><td><b>{{ $judge->name }}</b></td><td>{{ $judge->email }}</td><td>
-    @forelse($leaderships->get($judge->id, []) as $leadership)
-        <div><b>{{ $roles[$leadership->role] }}</b> · {{ $leadership->competition }}</div>
-        <small>{{ implode(' · ', array_filter([$leadership->category, $leadership->audience])) }}</small>
+ <div class="judge-account-table"><table><thead><tr><th>STT</th><th>Họ và tên</th><th>Email đăng nhập</th><th>Tổ chấm thi</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>@forelse($judges as $judge)<tr><td>{{ ($judges->firstItem()??1)+$loop->index }}</td><td><b>{{ $judge->name }}</b></td><td>{{ $judge->email }}</td><td>
+    @forelse($memberships->get($judge->id, []) as $membership)
+        <div><b>{{ $roles[$membership->role] ?? $membership->role }}</b> · {{ $membership->panel }}</div>
+        <small>{{ $membership->competition }}</small>
     @empty
-        Giám khảo thường
+        <span style="color:#98a2b3">Chưa thuộc tổ nào</span>
     @endforelse
 </td><td>{{ $judge->created_at?->format('d/m/Y H:i') }}</td><td><div class="judge-actions"><a href="{{ route('admin.judge-accounts.edit',$judge) }}"><i class="fa-regular fa-pen-to-square"></i> Sửa</a><form method="post" action="{{ route('admin.judge-accounts.destroy',$judge) }}" onsubmit="return confirm('Xóa tài khoản {{ addslashes($judge->name) }}?')">@csrf @method('delete')<button><i class="fa-regular fa-trash-can"></i> Xóa</button></form></div></td></tr>@empty<tr><td colspan="6" class="judge-empty">Chưa có tài khoản cán bộ chấm thi.</td></tr>@endforelse</tbody></table></div>
  @if($judges->hasPages())<div class="judge-pagination">{{ $judges->links() }}</div>@endif

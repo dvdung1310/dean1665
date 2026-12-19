@@ -25,7 +25,7 @@ class CompetitionStatisticsTest extends TestCase
             ->assertSeeInOrder(['Xem tổng quan', 'Xem danh mục hình ảnh', 'Tạo cuộc thi mới', $allowed->name])
             ->assertSeeInOrder(array_map(
                 fn ($feature) => 'value="'.$scope.$feature.'"',
-                ['statistics', 'projects', 'criteria', 'judges', 'scoring', 'configuration']
+                ['statistics', 'projects', 'scoring', 'criteria', 'judges', 'configuration']
             ), false);
 
         $this->post(route('admin.roles.store'), [

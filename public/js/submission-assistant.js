@@ -10,7 +10,6 @@
     const log = widget.querySelector('[data-assistant-log]');
     const status = widget.querySelector('[data-assistant-status]');
     const suggestions = widget.querySelector('[data-assistant-suggestions]');
-    const mode = widget.querySelector('[data-assistant-mode]');
     const storageKey = 'dean1665.assistant.history.v1';
     const maxStoredMessages = 50;
     const history = readHistory();
@@ -98,12 +97,11 @@
             if (response.status === 419) throw new Error('Phiên đã hết hạn. Hãy tải lại trang rồi thử lại.');
             if (!response.ok) throw new Error('Chưa gửi được câu hỏi. Vui lòng thử lại.');
 
-            const {answer, mode: replyMode} = await response.json();
+            const {answer} = await response.json();
             typing.remove();
             append(answer);
             history.push({role: 'user', content: question}, {role: 'assistant', content: answer});
             saveHistory();
-            mode.textContent = replyMode === 'ai' ? 'Hỗ trợ bằng AI' : 'Hướng dẫn tự động';
             suggestions.hidden = true;
             status.textContent = '';
         } catch (error) {

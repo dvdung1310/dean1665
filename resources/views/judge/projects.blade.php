@@ -2,7 +2,56 @@
 @section('title','Dự án được phân công')
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/judge-project-filters.css') }}">
-<div class="judge-portal-head"><div><span>CHẤM THI</span><h1>{{ isset($selectedCompetition)?$selectedCompetition->name:'Dự án được phân công' }}</h1><p>Danh sách dự án được ban tổ chức giao chấm tại Vòng bán kết.</p></div><b>{{ $projects->count() }} dự án</b></div>
+<div class="judge-portal-head"><div><span>CHẤM THI</span><h1>{{ isset($selectedCompetition)?$selectedCompetition->name:'Dự án được phân công' }}</h1><p>Danh sách dự án được ban tổ chức giao chấm tại {{ \App\Http\Controllers\JudgePortalController::STAGES[$stage]['round'] }}.</p></div><b>{{ $projects->count() }} dự án</b></div>
+@php
+    $stageUrl = fn ($key) => isset($selectedCompetition) ? route('judge.competition.projects', [$selectedCompetition, 'vong' => $key]) : route('judge.projects', ['vong' => $key]);
+@endphp
+@if(collect($stageCounts)->filter()->count() > 1)
+<nav class="judge-stage-tabs" aria-label="Vòng chấm">
+    @foreach(\App\Http\Controllers\JudgePortalController::STAGES as $key => $config)
+        <a href="{{ $stageUrl($key) }}" @class(['active' => $stage === $key]) @if($stage === $key) aria-current="page" @endif>
+            <i class="fa-solid {{ $key === 'chung-ket' ? 'fa-trophy' : 'fa-clipboard-check' }}" aria-hidden="true"></i>
+            Chấm {{ Str::lower($config['label']) }} <span>{{ $stageCounts[$key] ?? 0 }}</span>
+        </a>
+    @endforeach
+</nav>
+<style>
+.judge-stage-tabs{display:flex;gap:6px;margin:0 0 16px;padding:5px;border:1px solid #dbe3ed!important;border-radius:12px!important;background:#fff;width:max-content;max-width:100%;overflow:auto}
+.judge-stage-tabs a{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:8px!important;color:#475467;font-size:14px;font-weight:700;white-space:nowrap;text-decoration:none}
+.judge-stage-tabs a:hover{background:#f4f7fc;color:#0b3d91}
+.judge-stage-tabs a span{min-width:22px;padding:1px 7px;border-radius:999px!important;background:#eef2f6;color:#475467;font-size:12px;text-align:center}
+.judge-stage-tabs a.active{background:#0b3d91;color:#fff}
+.judge-stage-tabs a.active span{background:rgba(255,255,255,.2);color:#fff}
+</style>
+@endif
+@if(!empty($slotTransferCompetitions) && $slotTransferCompetitions->isNotEmpty())
+<section class="judge-panel-links" aria-label="Đề xuất chuyển suất">
+    <h2><i class="fa-solid fa-right-left" aria-hidden="true"></i> Chuyển suất giữa lĩnh vực (THCS, THPT)</h2>
+    <div>
+    @foreach($slotTransferCompetitions as $transferCompetition)
+        <a href="{{ route('judge.slot-transfers', $transferCompetition) }}"><b>Đề xuất chuyển suất</b><span>{{ $transferCompetition->name }}</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
+    @endforeach
+    </div>
+</section>
+@endif
+@if(!empty($managedPanels) && $managedPanels->isNotEmpty())
+<section class="judge-panel-links" aria-label="Tổ chấm thi tôi quản lý">
+    <h2><i class="fa-solid fa-people-group" aria-hidden="true"></i> Điểm của tổ</h2>
+    <div>
+    @foreach($managedPanels as $managedPanel)
+        <a href="{{ route('judge.panel', [$managedPanel->competition, $managedPanel->id]) }}"><b>{{ $managedPanel->name }}</b><span>{{ \App\Models\JudgePanelMember::ROLES[$managedPanel->members->first()?->role] ?? '' }} · {{ $managedPanel->competition->name }}</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
+    @endforeach
+    </div>
+</section>
+<style>
+.judge-panel-links{margin:0 0 18px;padding:16px 18px;border:1px solid #dbe3ed;border-radius:10px;background:#fff}
+.judge-panel-links h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px;color:#101828}
+.judge-panel-links>div{display:flex;flex-wrap:wrap;gap:10px}
+.judge-panel-links a{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;color:#0b3d91}
+.judge-panel-links a b{font-size:14px}
+.judge-panel-links a span{color:#475467;font-size:12.5px}
+</style>
+@endif
 @if($projects->isNotEmpty())
 @php($scoredCount = $projects->filter(fn ($project) => $project->judge_score !== null)->count())
 <section class="judge-filter-card" data-judge-filters aria-labelledby="judge-filter-heading">
@@ -71,7 +120,7 @@
     </thead>
     <tbody data-judge-project-list>
     @foreach($projects as $project)
-        @php($projectUrl = route('judge.show', [$project->competition, $project->route_slug]))
+        @php($projectUrl = route('judge.show', [$project->competition, $project->route_slug, 'vong' => $project->stage]))
         <tr class="{{ $project->judge_score !== null ? 'is-scored' : 'is-pending' }}" data-judge-project data-href="{{ $projectUrl }}" data-search="{{ Str::lower($project->code.' '.$project->title.' '.$project->competition->name) }}" data-category="{{ $project->category_name }}" data-audience="{{ $project->audience_name }}" data-title="{{ $project->title }}" data-submitted="{{ $project->submitted_at }}" data-score="{{ $project->judge_score ?? '' }}" data-score-status="{{ $project->judge_score !== null ? 'scored' : 'pending' }}">
             <td class="col-index" data-judge-index>{{ $loop->iteration }}</td>
             <td class="col-thumb">@if($project->image_url)<img src="{{ $project->image_url }}" alt="" loading="lazy">@else<span><i class="fa-regular fa-image" aria-hidden="true"></i></span>@endif</td>
@@ -88,7 +137,7 @@
 </table>
 </div>
 @else
-<div class="judge-portal-empty"><i class="fa-regular fa-folder-open"></i><b>Chưa có dự án được phân công</b><p>Vui lòng liên hệ ban tổ chức.</p></div>
+<div class="judge-portal-empty"><i class="fa-regular fa-folder-open"></i><b>Chưa có dự án được phân công chấm {{ Str::lower(\App\Http\Controllers\JudgePortalController::STAGES[$stage]['label']) }}</b><p>Vui lòng liên hệ ban tổ chức.</p></div>
 @endif
 <div class="judge-filter-empty" data-judge-filter-empty hidden><i class="fa-solid fa-filter-circle-xmark"></i><b>Không tìm thấy dự án phù hợp</b><span>Hãy thử thay đổi điều kiện lọc.</span></div>
 <script src="{{ asset('js/judge-project-filters.js') }}" defer></script>

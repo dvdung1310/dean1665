@@ -56,8 +56,9 @@ class JudgeAssignmentTest extends TestCase
         $competition=Competition::create(['name'=>'Cuộc thi 2027','slug'=>'cuoc-thi-2027','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addMonth(),'is_active'=>true]);
         $tables=app(CompetitionTableManager::class);$tables->provision($competition);
         $projects=$tables->table($competition,'projects');
-        $first=DB::table($projects)->insertGetId(['code'=>'DA-01','title'=>'Dự án 1','status'=>'submitted','created_at'=>now(),'updated_at'=>now()]);
-        $second=DB::table($projects)->insertGetId(['code'=>'DA-02','title'=>'Dự án 2','status'=>'submitted','created_at'=>now(),'updated_at'=>now()]);
+        $first=DB::table($projects)->insertGetId(['code'=>'DA-01','title'=>'Dự án 1','status'=>'submitted','current_round_id'=>DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->value('id'),'created_at'=>now(),'updated_at'=>now()]);
+        $second=DB::table($projects)->insertGetId(['code'=>'DA-02','title'=>'Dự án 2','status'=>'submitted','current_round_id'=>DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->value('id'),'created_at'=>now(),'updated_at'=>now()]);
+        $this->markProjectsValid($competition,$first,$second);
 
         $this->actingAs($admin)->post(route('admin.competitions.judges.store',$competition),['user_id'=>$judgeA->id])->assertSessionHasNoErrors();
         $this->post(route('admin.competitions.judges.store',$competition),['user_id'=>$judgeB->id])->assertSessionHasNoErrors();
@@ -112,8 +113,9 @@ class JudgeAssignmentTest extends TestCase
         $judgeB=User::factory()->create(['name'=>'Cán bộ B','is_judge'=>true]);
         $competition=Competition::create(['name'=>'Cuộc thi 2027','slug'=>'bulk-2027','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addMonth(),'is_active'=>true]);
         $tables=app(CompetitionTableManager::class);$tables->provision($competition);$projects=$tables->table($competition,'projects');
-        $first=DB::table($projects)->insertGetId(['code'=>'DA-01','title'=>'Dự án 1','status'=>'submitted','created_at'=>now(),'updated_at'=>now()]);
-        $second=DB::table($projects)->insertGetId(['code'=>'DA-02','title'=>'Dự án 2','status'=>'submitted','created_at'=>now(),'updated_at'=>now()]);
+        $first=DB::table($projects)->insertGetId(['code'=>'DA-01','title'=>'Dự án 1','status'=>'submitted','current_round_id'=>DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->value('id'),'created_at'=>now(),'updated_at'=>now()]);
+        $second=DB::table($projects)->insertGetId(['code'=>'DA-02','title'=>'Dự án 2','status'=>'submitted','current_round_id'=>DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->value('id'),'created_at'=>now(),'updated_at'=>now()]);
+        $this->markProjectsValid($competition,$first,$second);
         $this->actingAs($admin)->post(route('admin.competitions.judges.store',$competition),['user_id'=>$judgeA->id]);
         $this->post(route('admin.competitions.judges.store',$competition),['user_id'=>$judgeB->id]);
         $judgeIds=DB::table($tables->table($competition,'judges'))->pluck('id')->all();
@@ -127,7 +129,8 @@ class JudgeAssignmentTest extends TestCase
     {
         $admin=User::factory()->create(['is_admin'=>true]);$judge=User::factory()->create(['name'=>'Nguyễn Văn Giám Khảo','email'=>'judge@example.com','is_judge'=>true]);
         $competition=Competition::create(['name'=>'Cuộc thi Sáng tạo 2027','slug'=>'scoring-2027','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addMonth(),'is_active'=>true]);
-        $tables=app(CompetitionTableManager::class);$tables->provision($competition);$project=DB::table($tables->table($competition,'projects'))->insertGetId(['code'=>'DA-01','title'=>'Dự án 1','status'=>'submitted','created_at'=>now(),'updated_at'=>now()]);
+        $tables=app(CompetitionTableManager::class);$tables->provision($competition);$project=DB::table($tables->table($competition,'projects'))->insertGetId(['code'=>'DA-01','title'=>'Dự án 1','status'=>'submitted','current_round_id'=>DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->value('id'),'created_at'=>now(),'updated_at'=>now()]);
+        $this->markProjectsValid($competition,$project);
         $this->actingAs($admin)->post(route('admin.competitions.judges.store',$competition),['user_id'=>$judge->id]);$judgeId=DB::table($tables->table($competition,'judges'))->value('id');
         $this->post(route('admin.competitions.judges.bulk-assign',$competition),['project_ids'=>[$project],'judge_ids'=>[$judgeId]]);
 
@@ -142,7 +145,8 @@ class JudgeAssignmentTest extends TestCase
         $tables=app(CompetitionTableManager::class);$tables->provision($competition);$criterionId='11111111-1111-4111-8111-111111111111';
         $round=DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->value('id');
         DB::table($tables->table($competition,'rounds'))->where('id',$round)->update(['criteria'=>json_encode([['id'=>$criterionId,'audience_id'=>$audience->id,'parent_id'=>null,'name'=>'Tính sáng tạo','max_score'=>10,'sort_order'=>1]])]);
-        $project=DB::table($tables->table($competition,'projects'))->insertGetId(['code'=>'DA-TC','title'=>'Dự án tiêu chí','audience_id'=>$audience->id,'status'=>'submitted','created_at'=>now(),'updated_at'=>now()]);
+        $project=DB::table($tables->table($competition,'projects'))->insertGetId(['code'=>'DA-TC','title'=>'Dự án tiêu chí','audience_id'=>$audience->id,'status'=>'submitted','current_round_id'=>DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->value('id'),'created_at'=>now(),'updated_at'=>now()]);
+        $this->markProjectsValid($competition,$project);
         $this->actingAs($admin)->post(route('admin.competitions.judges.store',$competition),['user_id'=>$judge->id]);$judgeId=DB::table($tables->table($competition,'judges'))->value('id');$this->post(route('admin.competitions.judges.bulk-assign',$competition),['project_ids'=>[$project],'judge_ids'=>[$judgeId]]);
         $this->actingAs($judge)->post(route('judge.score',[$competition,$project]),['round_id'=>$round,'criteria_scores'=>[$criterionId=>8],'comments'=>'Ý tưởng tốt'])->assertSessionHasNoErrors();
         $this->actingAs($admin)->get(route('admin.competitions.scoring.show',[$competition,$project]))->assertOk()->assertSee('Tính sáng tạo')->assertSee('8,00')->assertSee('Ý tưởng tốt');
@@ -179,5 +183,77 @@ class JudgeAssignmentTest extends TestCase
             && !str_contains($request['input'][0]['content'][0]['text'], 'private@example.com')
             && $request['input'][0]['content'][2]['type'] === 'input_file');
         $this->assertDatabaseHas($tables->table($competition, 'scores'), ['project_id' => $project, 'total_score' => 8]);
+    }
+
+    public function test_semifinal_and_final_assignments_are_separate_and_only_list_valid_projects_of_that_round(): void
+    {
+        $admin=User::factory()->create(['is_admin'=>true]);
+        $judgeUser=User::factory()->create(['name'=>'Giám khảo BGK','is_judge'=>true]);
+        $competition=Competition::create(['name'=>'Cuộc thi hai vòng','slug'=>'cuoc-thi-hai-vong','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addMonth(),'is_active'=>true]);
+        $tables=app(CompetitionTableManager::class);$tables->provision($competition);
+        $rounds=DB::table($tables->table($competition,'rounds'))->pluck('id','name');
+        $projects=$tables->table($competition,'projects');
+        $make=fn($code,$round)=>DB::table($projects)->insertGetId(['code'=>$code,'title'=>"Dự án $code",'status'=>'reviewed','current_round_id'=>$rounds[$round],'created_at'=>now(),'updated_at'=>now()]);
+        $semi=$make('DA-BK','Vòng bán kết');$final=$make('DA-CK','Vòng chung kết');$base=$make('DA-CS','Vòng cơ sở');$invalidFinal=$make('DA-XX','Vòng chung kết');
+        $this->markProjectsValid($competition,$semi,$final,$base);
+        $this->actingAs($admin)->post(route('admin.competitions.judges.store',$competition),['user_id'=>$judgeUser->id])->assertSessionHasNoErrors();
+        $judge=(int)DB::table($tables->table($competition,'judges'))->value('id');
+        $index=route('admin.competitions.judges.index',$competition);
+
+        $this->get($index)->assertOk()->assertSee('Phân công chấm bán kết')->assertSee('Phân công BGK chấm chung kết')
+            ->assertSee('DA-BK')->assertDontSee('DA-CK')->assertDontSee('DA-CS')->assertDontSee('DA-XX');
+        $this->get($index.'?vong=chung-ket')->assertOk()->assertSee('DA-CK')->assertDontSee('DA-XX')->assertDontSee('DA-BK')->assertDontSee('DA-CS');
+
+        // Không phân công chéo vòng, không phân công hồ sơ chưa Hợp lệ.
+        $bulk=route('admin.competitions.judges.bulk-assign',$competition);
+        $this->post($bulk,['vong'=>'chung-ket','project_ids'=>[$semi],'judge_ids'=>[$judge]])->assertSessionHasErrors('project_ids');
+        $this->post($bulk,['vong'=>'chung-ket','project_ids'=>[$invalidFinal],'judge_ids'=>[$judge]])->assertSessionHasErrors('project_ids');
+        $this->post($bulk,['project_ids'=>[$final],'judge_ids'=>[$judge]])->assertSessionHasErrors('project_ids');
+
+        $this->post($bulk,['vong'=>'ban-ket','project_ids'=>[$semi],'judge_ids'=>[$judge]])->assertSessionHasNoErrors()->assertRedirect($index.'?vong=ban-ket');
+        $this->post($bulk,['vong'=>'chung-ket','project_ids'=>[$final],'judge_ids'=>[$judge]])->assertSessionHasNoErrors()->assertRedirect($index.'?vong=chung-ket');
+        $this->assertSame([$semi],DB::table($tables->table($competition,'project_judge'))->pluck('project_id')->map(fn($id)=>(int)$id)->all());
+        $this->assertSame([$final],DB::table($tables->table($competition,'final_judge'))->pluck('project_id')->map(fn($id)=>(int)$id)->all());
+
+        // Cập nhật phân công chung kết của một cán bộ không đụng tới bán kết.
+        $this->put(route('admin.competitions.judges.assign',[$competition,$judge]),['vong'=>'chung-ket','project_ids'=>[]])->assertSessionHasNoErrors();
+        $this->assertSame(0,DB::table($tables->table($competition,'final_judge'))->count());
+        $this->assertSame(1,DB::table($tables->table($competition,'project_judge'))->count());
+    }
+
+    public function test_admin_can_unassign_judges_but_keeps_pairs_that_already_have_scores(): void
+    {
+        $admin=User::factory()->create(['is_admin'=>true]);
+        $competition=Competition::create(['name'=>'Cuộc thi gỡ phân công','slug'=>'cuoc-thi-go-phan-cong','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addMonth(),'is_active'=>true]);
+        $tables=app(CompetitionTableManager::class);$tables->provision($competition);
+        $rounds=DB::table($tables->table($competition,'rounds'))->pluck('id','name');$semifinal=(int)$rounds['Vòng bán kết'];
+        $projects=$tables->table($competition,'projects');$pivot=$tables->table($competition,'project_judge');
+        $make=fn($code,$round)=>DB::table($projects)->insertGetId(['code'=>$code,'title'=>"Dự án $code",'status'=>'reviewed','current_round_id'=>$rounds[$round],'created_at'=>now(),'updated_at'=>now()]);
+        $p1=$make('DA-01','Vòng bán kết');$p2=$make('DA-02','Vòng bán kết');$moved=$make('DA-03','Vòng chung kết');
+        $this->markProjectsValid($competition,$p1,$p2,$moved);
+        $judges=collect(['Giám khảo Một','Giám khảo Hai'])->map(function($name)use($competition,$admin){$user=User::factory()->create(['name'=>$name,'is_judge'=>true]);$this->actingAs($admin)->post(route('admin.competitions.judges.store',$competition),['user_id'=>$user->id]);return $user;});
+        [$j1,$j2]=DB::table($tables->table($competition,'judges'))->orderBy('id')->pluck('id')->map(fn($id)=>(int)$id)->all();
+        foreach([[$p1,$j1],[$p1,$j2],[$p2,$j1],[$p2,$j2],[$moved,$j1]] as [$project,$judge])DB::table($pivot)->insert(['project_id'=>$project,'judge_id'=>$judge,'created_at'=>now(),'updated_at'=>now()]);
+        // Giám khảo Một đã nộp điểm DA-01; Giám khảo Hai có phiếu nháp DA-02.
+        DB::table($tables->table($competition,'scores'))->insert(['project_id'=>$p1,'round_id'=>$semifinal,'judge_id'=>$j1,'total_score'=>70,'created_at'=>now(),'updated_at'=>now()]);
+        \App\Models\ScoreSheet::create(['competition_id'=>$competition->id,'project_id'=>$p2,'round_id'=>$semifinal,'judge_id'=>$j2,'status'=>'draft','criteria_scores'=>[]]);
+
+        $index=route('admin.competitions.judges.index',$competition);
+        $this->actingAs($admin)->get($index)->assertOk()->assertSee('Gỡ phân công')->assertSee('data-unassign', false)
+            ->assertSee('title="Đã nộp điểm, không gỡ được"', false);
+
+        $unassign=route('admin.competitions.judges.unassign',$competition);
+        $this->delete($unassign,['vong'=>'ban-ket','project_ids'=>[$p1,$p2],'judge_ids'=>[$j1,$j2]])->assertRedirect($index.'?vong=ban-ket')
+            ->assertSessionHas('success',fn($message)=>str_contains($message,'Đã gỡ 3 lượt')&&str_contains($message,'Giữ lại 1 lượt'));
+        $this->assertSame([[$p1,$j1],[$moved,$j1]],DB::table($pivot)->orderBy('project_id')->get()->map(fn($row)=>[(int)$row->project_id,(int)$row->judge_id])->all());
+        $this->assertSame(0,\App\Models\ScoreSheet::where('status','draft')->count()); // phiếu nháp của cặp đã gỡ bị xóa
+
+        // Chỉ còn cặp đã chấm: báo lỗi, không gỡ.
+        $this->delete($unassign,['vong'=>'ban-ket','project_ids'=>[$p1],'judge_ids'=>[$j1]])->assertSessionHasErrors('judge_ids');
+        $this->delete($unassign,['vong'=>'ban-ket','project_ids'=>[],'judge_ids'=>[$j1]])->assertSessionHasErrors('project_ids');
+
+        // Sửa phân công bán kết của một cán bộ không xóa phân công của dự án đã sang chung kết, cũng không gỡ cặp đã chấm (DA-01).
+        $this->put(route('admin.competitions.judges.assign',[$competition,$j1]),['vong'=>'ban-ket','project_ids'=>[$p2]])->assertSessionHasNoErrors();
+        $this->assertSame([$p1,$p2,$moved],DB::table($pivot)->where('judge_id',$j1)->orderBy('project_id')->pluck('project_id')->map(fn($id)=>(int)$id)->all());
     }
 }

@@ -1,4 +1,5 @@
 import './bootstrap';
+import './birth-date-input';
 
 document.querySelector('.admin-toggle')?.addEventListener('click', () => document.querySelector('.admin-side')?.classList.toggle('open'));
 const mobileMenuButton = document.querySelector('.store-nav .menu-toggle');

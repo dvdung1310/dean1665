@@ -14,7 +14,25 @@ class JudgeProfileController extends Controller
 {
     public function edit(Request $request)
     {
-        return view('judge.profile', ['judge' => $request->user()]);
+        $judge = $request->user();
+        $tables = app(CompetitionTableManager::class);
+        $involvements = collect();
+        foreach (Competition::orderByDesc('submission_ends_at')->get() as $competition) {
+            $judgesTable = $tables->table($competition, 'judges');
+            if (!Schema::hasTable($judgesTable)) continue;
+            $judgeId = DB::table($judgesTable)->where('user_id', $judge->id)->value('id');
+            if (!$judgeId) continue;
+            $finalTable = $tables->table($competition, 'final_judge');
+            $involvements->push((object) [
+                'competition' => $competition,
+                'semifinal' => DB::table($tables->table($competition, 'project_judge'))->where('judge_id', $judgeId)->count(),
+                'final' => Schema::hasTable($finalTable) ? DB::table($finalTable)->where('judge_id', $judgeId)->count() : 0,
+                'panels' => \App\Models\JudgePanelMember::with('panel')->where('judge_id', $judgeId)
+                    ->whereHas('panel', fn ($query) => $query->where('competition_id', $competition->id))->get(),
+            ]);
+        }
+
+        return view('judge.profile', ['judge' => $judge, 'involvements' => $involvements]);
     }
 
     public function update(Request $request, CompetitionTableManager $tables)

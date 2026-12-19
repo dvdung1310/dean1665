@@ -23,19 +23,15 @@ class SubmittedProjectEditor
     public function rules(): array
     {
         return [
-            'leader' => 'sometimes|required|array:name,school,phone,email,class',
+            'leader' => 'sometimes|required|array:name,school,phone,email,class,birth_date,task',
             'leader.name' => 'required_with:leader|string|max:150',
             'leader.school' => 'required_with:leader|string|max:200',
-            'leader.phone' => ['required_with:leader', 'regex:/^0[0-9]{9}$/'],
-            'leader.email' => 'required_with:leader|email:rfc|max:190',
-            'leader.class' => 'required_with:leader|string|max:100',
+            'leader.phone' => ['nullable', 'regex:/^0[0-9]{9}$/'],
+            'leader.email' => 'nullable|email:rfc|max:190',
+            'leader.class' => 'required_with:leader|string|max:200',
+            'leader.birth_date' => 'required_with:leader|date|before:today|after:1900-01-01',
+            'leader.task' => 'required_with:leader|string|max:1000',
             'edit_members' => 'sometimes|accepted',
-            'members' => 'nullable|array|max:20',
-            'members.*' => 'array:name,phone,email,class',
-            'members.*.name' => 'required|string|max:150',
-            'members.*.phone' => 'nullable|string|max:30',
-            'members.*.email' => 'nullable|email|max:190',
-            'members.*.class' => 'nullable|string|max:100',
             'team_image_token' => 'nullable|uuid',
             'project_image_tokens' => 'prohibited',
             'remove_images' => 'prohibited',
@@ -60,14 +56,14 @@ class SubmittedProjectEditor
                     ->where('id', $project)->where('submitted_by', auth('submitter')->id())
                     ->where('status', '!=', 'hidden')->lockForUpdate()->first();
                 abort_unless($row, 404);
-                abort_if($row->status === 'reviewed', 403, \App\Http\Controllers\SubmitterPortalController::REVIEWED_LOCKED);
+                abort_if($row->status === 'reviewed' && !\App\Services\ProjectReviews::canEdit($competition, $row), 403, \App\Http\Controllers\SubmitterPortalController::REVIEWED_LOCKED);
                 $institution =($fields['status']??'submitted')==='draft'
                     ? (isset($fields['audience_id'],$fields['institution_id']) ? $this->quota->institution($competition,$competition->audiences()->findOrFail($fields['audience_id']),$fields['institution_id']) : null)
                     : $this->quota->reserve($competition, $fields['audience_id'], $fields['institution_id'] ?? null, $row);
                 if($institution && !$institution->isProvince() && (int)$institution->parent_id!==(int)($fields['province_id']??0)){
                     $this->invalid('province_id','Vui lòng chọn tỉnh thành của trường.');
                 }
-                abort_unless($competition->fresh()?->acceptsProjectEdits(), 403);
+                abort_unless(\App\Services\ProjectReviews::canEdit($competition->fresh(), $row), 403);
 
                 $data = json_decode($row->data, true) ?? [];
                 $data['institution'] = $institution?->only(['id', 'name']);
@@ -160,7 +156,7 @@ class SubmittedProjectEditor
                     $data['leader'] = array_replace($data['leader'] ?? [], $fields['leader']);
                 }
                 $this->saveMembers($competition, $project, $fields);
-                abort_unless($competition->fresh()?->acceptsProjectEdits(), 403);
+                abort_unless(\App\Services\ProjectReviews::canEdit($competition->fresh(), $row), 403);
                 $updateProject($data);
             });
         } catch (\Throwable $error) {
@@ -179,8 +175,8 @@ class SubmittedProjectEditor
         if (isset($fields['leader']) && filled($fields['leader']['name']??null)) {
             $leader = $fields['leader'];
             $values = [
-                'name' => $leader['name'], 'email' => $leader['email']??null, 'phone' => $leader['phone']??null,
-                'data' => json_encode(['school' => $leader['school']??null, 'class' => $leader['class']??null], JSON_THROW_ON_ERROR),
+                'name' => $leader['name'],
+                'data' => json_encode(\App\Support\ProjectMembers::leaderData($leader), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'updated_at' => now(),
             ];
             $leaderQuery = (clone $query)->where('role', 'leader');
@@ -194,7 +190,7 @@ class SubmittedProjectEditor
             DB::table($table)->insert([
                 'project_id' => $project, 'role' => 'member', 'name' => $member['name'],
                 'email' => $member['email'] ?? null, 'phone' => $member['phone'] ?? null,
-                'data' => json_encode(['class' => $member['class'] ?? null], JSON_THROW_ON_ERROR),
+                'data' => json_encode(\App\Support\ProjectMembers::memberData($member), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
         }

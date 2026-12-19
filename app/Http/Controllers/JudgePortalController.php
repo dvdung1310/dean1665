@@ -12,43 +12,112 @@ use Illuminate\Validation\Rule;
 
 class JudgePortalController extends Controller
 {
-    public function index(CompetitionTableManager $tables)
+    /** Hai vòng chấm của cổng giám khảo: bảng phân công và vòng tương ứng. */
+    public const STAGES = [
+        'ban-ket' => ['label' => 'Bán kết', 'round' => 'Vòng bán kết', 'table' => 'project_judge'],
+        'chung-ket' => ['label' => 'Chung kết', 'round' => 'Vòng chung kết', 'table' => 'final_judge'],
+    ];
+
+    public function index(Request $request,CompetitionTableManager $tables)
     {
-        $items=$this->assignedProjects(Competition::all(),$tables);
-        return view('judge.projects',['projects'=>$this->orderForJudge($items)]);
+        return $this->listing($request,Competition::all(),$tables);
     }
 
-    public function competitionIndex(Competition $competition,CompetitionTableManager $tables)
+    public function competitionIndex(Request $request,Competition $competition,CompetitionTableManager $tables)
     {
-        $items=$this->assignedProjects(collect([$competition]),$tables);
-        return view('judge.projects',['projects'=>$this->orderForJudge($items),'selectedCompetition'=>$competition]);
+        return $this->listing($request,collect([$competition]),$tables,$competition);
     }
 
-    public function show(Competition $competition,string $project,CompetitionTableManager $tables)
+    private function listing(Request $request,$competitions,CompetitionTableManager $tables,?Competition $selected=null)
     {
-        [$judge,$item]=$this->assigned($competition,$project,$tables);$item->route_slug=$this->projectSlug($item);$item->data=json_decode($item->data ?: '{}',true) ?: [];
-        $rounds=DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->orderBy('sort_order')->orderBy('id')->get()->map(function($round)use($item){$all=json_decode($round->criteria ?: '[]',true) ?: [];$round->criteria=array_values(array_filter($all,fn($criterion)=>(int)($criterion['audience_id']??0)===(int)$item->audience_id));return $round;});$scores=DB::table($tables->table($competition,'scores'))->where('project_id',$item->id)->where('judge_id',$judge->id)->get()->map(function($score){$score->criteria_scores=json_decode($score->criteria_scores ?: '[]',true) ?: [];return $score;})->keyBy('round_id');
+        $byStage=collect(self::STAGES)->map(fn($stage,$key)=>$this->orderForJudge($this->assignedProjects($competitions,$tables,$key)));
+        $stage=$request->query('vong');
+        // Vòng không hợp lệ hoặc không được giao thì chuyển sang vòng có dự án (bán kết ưu tiên).
+        if(!isset(self::STAGES[$stage])||$byStage[$stage]->isEmpty())$stage=$byStage->filter->isNotEmpty()->keys()->first()??'ban-ket';
+        return view('judge.projects',['projects'=>$byStage[$stage],'stage'=>$stage,'stageCounts'=>$byStage->map->count(),'selectedCompetition'=>$selected,'managedPanels'=>JudgePanelScoreController::managedPanels($competitions,$tables),'slotTransferCompetitions'=>$competitions->filter(fn($competition)=>app(\App\Services\SlotTransfers::class)->panelsFor($competition,$request->user())->isNotEmpty())->values()]);
+    }
+
+    public function show(Request $request,Competition $competition,string $project,CompetitionTableManager $tables)
+    {
+        [$judge,$item,$stages]=$this->assigned($competition,$project,$tables);$item->route_slug=$this->projectSlug($item);$item->data=json_decode($item->data ?: '{}',true) ?: [];
+        $stage=$request->query('vong');
+        if($stage!==null)abort_unless(in_array($stage,$stages,true),403,'Bạn không được phân công chấm vòng này.');
+        $stage??=$stages[0];
+        $rounds=DB::table($tables->table($competition,'rounds'))->where('name',self::STAGES[$stage]['round'])->orderBy('sort_order')->orderBy('id')->get()->map(function($round)use($item){$all=json_decode($round->criteria ?: '[]',true) ?: [];$round->criteria=array_values(array_filter($all,fn($criterion)=>(int)($criterion['audience_id']??0)===(int)$item->audience_id));return $round;});$scores=DB::table($tables->table($competition,'scores'))->where('project_id',$item->id)->where('judge_id',$judge->id)->get()->map(function($score){$score->criteria_scores=json_decode($score->criteria_scores ?: '[]',true) ?: [];return $score;})->keyBy('round_id');
         $members=DB::table($tables->table($competition,'members'))->where('project_id',$item->id)->orderBy('id')->get()->map(function($member){$member->data=json_decode($member->data ?: '{}',true) ?: [];return $member;});
         $documents=DB::table($tables->table($competition,'documents'))->where('project_id',$item->id)->orderBy('id')->get();
         $category=$competition->categories()->find($item->category_id);
         $audience=$competition->audiences()->find($item->audience_id);
-        return view('judge.show',compact('competition','item','rounds','scores','members','documents','category','audience'));
+        $sheetService=app(\App\Services\ScoreSheets::class);
+        $sheets=$rounds->mapWithKeys(fn($round)=>[$round->id=>$sheetService->sheet($competition,(int)$item->id,(int)$round->id,(int)$judge->id)?->load('events.user')]);
+        // Vòng chung kết: chấm cá nhân từng thành viên theo 05 tiêu chí Talent Pool.
+        $talentCriteria=$stage==='chung-ket'?$competition->talentCriteria():[];
+        $talentScores=$stage==='chung-ket'?app(\App\Services\TalentJudging::class)->forJudge($competition,(int)$item->id,(int)$judge->id):collect();
+        return view('judge.show',compact('competition','item','rounds','scores','members','documents','category','audience','sheets','stage','stages','talentCriteria','talentScores'));
     }
 
-    public function score(Request $request,Competition $competition,string $project,CompetitionTableManager $tables)
+    public function score(Request $request,Competition $competition,string $project,CompetitionTableManager $tables,\App\Services\ScoreSheets $sheets)
     {
-        [$judge,$item]=$this->assigned($competition,$project,$tables);$rounds=$tables->table($competition,'rounds');$data=$request->validate(['round_id'=>['required','integer',Rule::exists($rounds,'id')->where('name','Vòng bán kết')],'criteria_scores'=>['nullable','array'],'comments'=>['nullable','string','max:3000']]);
-        $round=DB::table($rounds)->where('id',$data['round_id'])->firstOrFail();$criteria=collect(json_decode($round->criteria ?: '[]',true) ?: [])->filter(fn($criterion)=>(int)($criterion['audience_id']??0)===(int)$item->audience_id)->keyBy('id');$parentIds=$criteria->pluck('parent_id')->filter()->unique();$leafCriteria=$criteria->reject(fn($criterion,$id)=>$parentIds->contains($id));$values=[];
-        foreach($leafCriteria as $id=>$criterion){$value=$data['criteria_scores'][$id]??null;validator(['score'=>$value],['score'=>['required','numeric','min:0','max:'.(float)$criterion['max_score']]],['score.required'=>'Vui lòng nhập đủ điểm cho các tiêu chí.','score.max'=>'Điểm tiêu chí không được vượt quá điểm tối đa.'])->validate();$values[$id]=(float)$value;}
-        $calculate=function(string $id)use(&$calculate,$criteria,&$values){if(array_key_exists($id,$values))return $values[$id];$children=$criteria->filter(fn($item)=>($item['parent_id']??null)===$id);return $values[$id]=$children->sum(fn($child)=>$calculate($child['id']));};
-        $roots=$criteria->filter(fn($criterion)=>blank($criterion['parent_id']??null));$total=$roots->sum(fn($criterion)=>$calculate($criterion['id']));
-        DB::table($tables->table($competition,'scores'))->updateOrInsert(['project_id'=>$item->id,'round_id'=>$data['round_id'],'judge_id'=>$judge->id],['criteria_scores'=>json_encode($values),'total_score'=>$total,'comments'=>$data['comments']??null,'submitted_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
-        return back()->with('success','Đã lưu điểm dự án.');
+        [$judge,$item,$stages]=$this->assigned($competition,$project,$tables);$rounds=$tables->table($competition,'rounds');
+        $data=$request->validate(['round_id'=>['required','integer',Rule::exists($rounds,'id')->whereIn('name',$this->roundNames($stages))],'criteria_scores'=>['nullable','array'],'comments'=>['nullable','string','max:3000'],'action'=>['nullable',Rule::in(['draft','submit'])]]);
+        $round=DB::table($rounds)->where('id',$data['round_id'])->firstOrFail();
+        $criteria=collect(json_decode($round->criteria ?: '[]',true) ?: [])->filter(fn($criterion)=>(int)($criterion['audience_id']??0)===(int)$item->audience_id)->keyBy('id');
+        $submit=($data['action']??'submit')==='submit';
+        $sheets->save($competition,$item,$round,(int)$judge->id,$criteria,$data,$submit,$request->user());
+        return back()->with('success',$submit?'Đã nộp phiếu chấm. Phiếu đã được khóa.':'Đã lưu nháp phiếu chấm.');
+    }
+
+    /** Chấm cá nhân các thành viên nhóm (Vòng chung kết) theo 05 tiêu chí Talent Pool, kèm ý kiến đồng ý đề xuất. */
+    public function scoreMembers(Request $request,Competition $competition,string $project,CompetitionTableManager $tables,\App\Services\TalentJudging $talent)
+    {
+        [$judge,$item,$stages]=$this->assigned($competition,$project,$tables);
+        abort_unless(in_array('chung-ket',$stages,true),403,'Chỉ giám khảo chấm Vòng chung kết được chấm cá nhân thành viên.');
+        $members=DB::table($tables->table($competition,'members'))->where('project_id',$item->id)->orderBy('id')->get();
+        $criteria=$competition->talentCriteria();
+        $rules=['members'=>['nullable','array']];$messages=[];
+        foreach($members as $member){
+            $rules["members.{$member->id}.agree"]=['nullable','boolean'];
+            foreach($criteria as $i=>$criterion){
+                $rules["members.{$member->id}.scores.$i"]=['nullable','numeric','min:0','max:'.$criterion['max'],"required_with:".implode(',',array_map(fn($j)=>"members.{$member->id}.scores.$j",array_diff(array_keys($criteria),[$i])))];
+                $messages["members.{$member->id}.scores.$i.required_with"]='Chấm đủ 05 tiêu chí cho '.$member->name.' (hoặc để trống cả 05 nếu không chấm).';
+                $messages["members.{$member->id}.scores.$i.max"]='Điểm "'.$criterion['name'].'" của '.$member->name.' tối đa '.$criterion['max'].'.';
+            }
+        }
+        $data=$request->validate($rules,$messages);
+        $talent->save($competition,(int)$item->id,(int)$judge->id,$members,$data['members']??[]);
+        return redirect()->to(route('judge.show',[$competition,$item->route_slug??$this->projectSlug($item),'vong'=>'chung-ket']).'#jd-talent')->with('success','Đã lưu điểm cá nhân các thành viên.');
+    }
+
+    /** Giám khảo tự mở lại phiếu đã nộp của mình: bắt buộc lý do, ghi nhật ký. */
+    public function reopen(Request $request,Competition $competition,string $project,CompetitionTableManager $tables,\App\Services\ScoreSheets $sheets)
+    {
+        [$judge,$item,$stages]=$this->assigned($competition,$project,$tables);$rounds=$tables->table($competition,'rounds');
+        $data=$request->validate(['round_id'=>['required','integer',Rule::exists($rounds,'id')->whereIn('name',$this->roundNames($stages))],'reason'=>['required','string','min:5','max:1000']],['reason.required'=>'Vui lòng ghi lý do mở lại phiếu chấm.','reason.min'=>'Lý do mở lại cần ít nhất 5 ký tự.']);
+        $sheets->reopen($competition,(int)$item->id,(int)$data['round_id'],(int)$judge->id,$data['reason'],$request->user());
+        return back()->with('success','Đã mở lại phiếu chấm. Bạn có thể sửa và nộp lại; điểm đã nộp trước đó vẫn được giữ tới khi nộp lại.');
+    }
+
+    /** Phát/xem tệp hồ sơ ngay trên trình duyệt; chỉ giám khảo được phân công, không có liên kết tải trực tiếp. */
+    public function media(Competition $competition,string $project,int $document,CompetitionTableManager $tables)
+    {
+        [,$item]=$this->assigned($competition,$project,$tables);
+        $file=DB::table($tables->table($competition,'documents'))->where('project_id',$item->id)->where('id',$document)->first();
+        abort_unless($file && $file->disk!=='external' && !\App\Support\ProjectAttachment::isLink($file->path),404);
+        $disk=\Illuminate\Support\Facades\Storage::disk($file->disk);
+        abort_unless($disk->exists($file->path),404);
+        $mime=$file->mime_type ?: ($disk->mimeType($file->path) ?: 'application/octet-stream');
+        abort_unless(Str::startsWith($mime,['video/','image/'])||$mime==='application/pdf',404);
+        return response()->file($disk->path($file->path),[
+            'Content-Type'=>$mime,
+            'Content-Disposition'=>'inline; filename="'.rawurlencode(Str::ascii(pathinfo($file->name,PATHINFO_FILENAME))).'.'.pathinfo($file->path,PATHINFO_EXTENSION).'"',
+            'Cache-Control'=>'private, no-store, max-age=0',
+            'X-Content-Type-Options'=>'nosniff',
+        ]);
     }
 
     public function analyze(Request $request, Competition $competition, string $project, CompetitionTableManager $tables, JudgeProjectAnalysis $analysis)
     {
-        [, $item] = $this->assigned($competition, $project, $tables);
+        [, $item, $stages] = $this->assigned($competition, $project, $tables);
         $data = $request->validate([
             'round_id' => ['required_with:criterion_id', 'integer'],
             'criterion_id' => ['nullable', 'required_with:round_id', 'string', 'max:80'],
@@ -57,7 +126,7 @@ class JudgePortalController extends Controller
         $criterion = null;
         if (isset($data['criterion_id'])) {
             $round = DB::table($tables->table($competition, 'rounds'))
-                ->where('name', 'Vòng bán kết')->where('id', $data['round_id'])->first();
+                ->whereIn('name', $this->roundNames($stages))->where('id', $data['round_id'])->first();
             abort_unless($round, 404);
             $criterion = collect(json_decode($round->criteria ?: '[]', true) ?: [])
                 ->first(fn (array $entry) => (int) ($entry['audience_id'] ?? 0) === (int) $item->audience_id
@@ -79,16 +148,52 @@ class JudgePortalController extends Controller
             : response()->json(['message' => 'Chưa phân tích được hồ sơ. Vui lòng thử lại sau.'], 503);
     }
 
+    /**
+     * Dự án hợp lệ mà giám khảo được phân công chấm ở ít nhất một vòng.
+     * @return array{0: object, 1: object, 2: list<string>} [giám khảo, dự án, các vòng được chấm]
+     */
     private function assigned(Competition $competition,string $project,CompetitionTableManager $tables): array
     {
         $projects=DB::table($tables->table($competition,'projects'))->get();
         $item=ctype_digit($project) ? $projects->firstWhere('id',(int)$project) : $projects->first(fn($item)=>$this->projectSlug($item)===$project);
         abort_unless($item,404);
-        $judge=DB::table($tables->table($competition,'judges'))->where('user_id',auth()->id())->where('is_active',true)->first();abort_unless($judge,403);$allowed=DB::table($tables->table($competition,'project_judge'))->where('judge_id',$judge->id)->where('project_id',$item->id)->exists();abort_unless($allowed,403);return[$judge,$item];
+        $judge=DB::table($tables->table($competition,'judges'))->where('user_id',auth()->id())->where('is_active',true)->first();abort_unless($judge,403);
+        $stages=collect(self::STAGES)->filter(function($stage)use($competition,$tables,$judge,$item){
+            $table=$tables->table($competition,$stage['table']);
+            return Schema::hasTable($table)&&DB::table($table)->where('judge_id',$judge->id)->where('project_id',$item->id)->exists();
+        })->keys()->all();
+        abort_unless($stages,403);
+        abort_unless(\App\Services\ProjectReviews::validIds($competition)->contains((int)$item->id),403,'Hồ sơ chưa được thẩm định Hợp lệ.');
+        return [$judge,$item,$stages];
     }
-    private function assignedProjects($competitions,CompetitionTableManager $tables)
+
+    /** @param list<string> $stages */
+    private function roundNames(array $stages): array
     {
-        $items=collect();foreach($competitions as $competition){$judges=$tables->table($competition,'judges');$pivot=$tables->table($competition,'project_judge');$projects=$tables->table($competition,'projects');if(!Schema::hasTable($pivot))continue;$judge=DB::table($judges)->where('user_id',auth()->id())->where('is_active',true)->first();if(!$judge)continue;$semifinalId=DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->value('id');$scoreByProject=DB::table($tables->table($competition,'scores'))->where('judge_id',$judge->id)->when($semifinalId,fn($query)=>$query->where('round_id',$semifinalId))->pluck('total_score','project_id');$categoryNames=$competition->categories()->pluck('name','id');$audienceNames=$competition->audiences()->pluck('name','id');$assigned=DB::table($pivot)->join($projects,$projects.'.id','=',$pivot.'.project_id')->where($pivot.'.judge_id',$judge->id)->select($projects.'.*')->get();foreach($assigned as $project){$data=json_decode($project->data ?: '{}',true) ?: [];$image=collect($data['project_images']??[])->first() ?: ($data['team_image']??null);$project->competition=$competition;$project->route_slug=$this->projectSlug($project);$project->image_url=$image?'/storage/'.ltrim($image,'/'):null;$project->category_name=$categoryNames[$project->category_id]??'Chưa xác định';$project->audience_name=$audienceNames[$project->audience_id]??'Chưa xác định';$project->judge_score=$scoreByProject[$project->id]??null;$items->push($project);}}return $items;
+        return array_map(fn($stage)=>self::STAGES[$stage]['round'],$stages);
+    }
+
+    private function assignedProjects($competitions,CompetitionTableManager $tables,string $stage='ban-ket')
+    {
+        $items=collect();$config=self::STAGES[$stage];
+        foreach($competitions as $competition){
+            $pivot=$tables->table($competition,$config['table']);$projects=$tables->table($competition,'projects');
+            if(!Schema::hasTable($pivot))continue;
+            $judge=DB::table($tables->table($competition,'judges'))->where('user_id',auth()->id())->where('is_active',true)->first();if(!$judge)continue;
+            $roundId=DB::table($tables->table($competition,'rounds'))->where('name',$config['round'])->value('id');
+            $scoreByProject=$roundId?DB::table($tables->table($competition,'scores'))->where('judge_id',$judge->id)->where('round_id',$roundId)->pluck('total_score','project_id'):collect();
+            $categoryNames=$competition->categories()->pluck('name','id');$audienceNames=$competition->audiences()->pluck('name','id');
+            $assigned=DB::table($pivot)->join($projects,$projects.'.id','=',$pivot.'.project_id')->where($pivot.'.judge_id',$judge->id)->whereIn($projects.'.id',\App\Services\ProjectReviews::validIds($competition)->all()?:[0])->select($projects.'.*')->get();
+            foreach($assigned as $project){
+                $data=json_decode($project->data ?: '{}',true) ?: [];$image=collect($data['project_images']??[])->first() ?: ($data['team_image']??null);
+                $project->competition=$competition;$project->route_slug=$this->projectSlug($project);$project->stage=$stage;
+                $project->image_url=$image?'/storage/'.ltrim($image,'/'):null;
+                $project->category_name=$categoryNames[$project->category_id]??'Chưa xác định';$project->audience_name=$audienceNames[$project->audience_id]??'Chưa xác định';
+                $project->judge_score=$scoreByProject[$project->id]??null;
+                $items->push($project);
+            }
+        }
+        return $items;
     }
 
     /** Chưa chấm lên trên (mới nộp trước), đã chấm xuống dưới (điểm cao trước). */

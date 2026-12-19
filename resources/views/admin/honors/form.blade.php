@@ -1,83 +1,79 @@
 @extends('layouts.admin')
 @section('title', $honor->exists ? 'Sửa Vinh danh' : 'Thêm Vinh danh')
 @section('content')
-<div class="admin-title">
+<div class="honor-form-head">
     <div>
         <h1>{{ $honor->exists ? 'Sửa Vinh danh' : 'Thêm Vinh danh mới' }}</h1>
-        <p>{{ $honor->exists ? 'Cập nhật thông tin vinh danh' : 'Tạo vinh danh mới' }}</p>
+        <p>{{ $honor->exists ? 'Cập nhật thông tin vinh danh' : 'Khai báo thông tin cá nhân, tập thể hoặc dự án được vinh danh.' }}</p>
     </div>
-    <div>
-        <a href="{{ route('admin.honors.index') }}" class="btn secondary"><i class="fa-solid fa-arrow-left"></i> Quay lại</a>
-    </div>
+    <a href="{{ route('admin.honors.index') }}" class="honor-back-btn"><i class="fa-solid fa-arrow-left"></i> Quay lại</a>
 </div>
 
-<form method="post" action="{{ $honor->exists ? route('admin.honors.update', $honor) : route('admin.honors.store') }}" class="admin-form">
+<form method="post" action="{{ $honor->exists ? route('admin.honors.update', $honor) : route('admin.honors.store') }}" class="admin-form honor-form">
     @csrf
     @if($honor->exists) @method('put') @endif
 
-    <div style="display: grid; grid-template-columns: 1fr 320px; gap: 20px; align-items: start;">
+    <div class="honor-form-layout">
 
         {{-- Cột trái --}}
-        <div>
-            <section class="panel">
-                <h2>Thông tin cơ bản</h2>
-                <div class="form-grid">
-                    <label class="field @error('honor_type_id') error @enderror">
-                        Loại vinh danh <span class="required">*</span>
-                        <div style="display: flex; gap: 8px;">
-                            <select name="honor_type_id" id="honor-type-select" required style="flex: 1;">
-                                <option value="">-- Chọn loại --</option>
-                                @foreach($honorTypes as $type)
-                                <option value="{{ $type->id }}" data-color="{{ $type->color }}" @selected(old('honor_type_id', $honor->honor_type_id) == $type->id)>
-                                    {{ $type->name }}
-                                </option>
-                                @endforeach
-                            </select>
-                            <button type="button" class="btn secondary" onclick="openAddHonorTypeModal()" style="white-space: nowrap;">
-                                <i class="fa-solid fa-plus"></i> Thêm loại
-                            </button>
-                        </div>
-                        @error('honor_type_id')<span class="error-msg">{{ $message }}</span>@enderror
-                    </label>
-
-                    <label class="field @error('year') error @enderror">
-                        Năm <span class="required">*</span>
-                        <select name="year" required>
-                            <option value="">-- Chọn năm --</option>
-                            @foreach($years as $y)
-                            <option value="{{ $y }}" @selected(old('year', $honor->year) == $y)>{{ $y }}</option>
+        <section class="honor-card">
+            <h2><i class="fa-solid fa-circle-info"></i> Thông tin cơ bản</h2>
+            <div class="honor-grid">
+                <label class="honor-field @error('honor_type_id') has-error @enderror">
+                    <span>Loại vinh danh <b>*</b></span>
+                    <div class="honor-inline">
+                        <select name="honor_type_id" id="honor-type-select" required>
+                            <option value="">-- Chọn loại --</option>
+                            @foreach($honorTypes as $type)
+                            <option value="{{ $type->id }}" data-color="{{ $type->color }}" @selected(old('honor_type_id', $honor->honor_type_id) == $type->id)>
+                                {{ $type->name }}
+                            </option>
                             @endforeach
                         </select>
-                        @error('year')<span class="error-msg">{{ $message }}</span>@enderror
-                    </label>
+                        <button type="button" class="honor-add-type" onclick="openAddHonorTypeModal()" title="Thêm loại vinh danh">
+                            <i class="fa-solid fa-plus"></i> Thêm loại
+                        </button>
+                    </div>
+                    @error('honor_type_id')<small class="honor-error">{{ $message }}</small>@enderror
+                </label>
 
-                    <label class="field span-2 @error('title') error @enderror">
-                        Tiêu đề <span class="required">*</span>
-                        <input type="text" name="title" value="{{ old('title', $honor->title) }}" maxlength="255" required>
-                        @error('title')<span class="error-msg">{{ $message }}</span>@enderror
-                    </label>
+                <label class="honor-field @error('year') has-error @enderror">
+                    <span>Năm <b>*</b></span>
+                    <select name="year" required>
+                        <option value="">-- Chọn năm --</option>
+                        @foreach($years as $y)
+                        <option value="{{ $y }}" @selected(old('year', $honor->year) == $y)>{{ $y }}</option>
+                        @endforeach
+                    </select>
+                    @error('year')<small class="honor-error">{{ $message }}</small>@enderror
+                </label>
 
-                    <label class="field span-2 @error('description') error @enderror">
-                        Mô tả
-                        <textarea name="description" rows="4" maxlength="500">{{ old('description', $honor->description) }}</textarea>
-                        @error('description')<span class="error-msg">{{ $message }}</span>@enderror
-                    </label>
+                <label class="honor-field full @error('title') has-error @enderror">
+                    <span>Tiêu đề <b>*</b></span>
+                    <input type="text" name="title" value="{{ old('title', $honor->title) }}" maxlength="255" required placeholder="Nhập tiêu đề vinh danh">
+                    @error('title')<small class="honor-error">{{ $message }}</small>@enderror
+                </label>
 
-                    <label class="field span-2 @error('link') error @enderror">
-                        Link chi tiết (tùy chọn)
-                        <input type="url" name="link" value="{{ old('link', $honor->link) }}" placeholder="https://...">
-                        @error('link')<span class="error-msg">{{ $message }}</span>@enderror
-                    </label>
-                </div>
-            </section>
-        </div>
+                <label class="honor-field full @error('description') has-error @enderror">
+                    <span>Mô tả</span>
+                    <textarea name="description" rows="6" maxlength="500" placeholder="Mô tả ngắn (tối đa 500 ký tự)">{{ old('description', $honor->description) }}</textarea>
+                    @error('description')<small class="honor-error">{{ $message }}</small>@enderror
+                </label>
+
+                <label class="honor-field full @error('link') has-error @enderror">
+                    <span>Link chi tiết <em>(tùy chọn)</em></span>
+                    <input type="url" name="link" value="{{ old('link', $honor->link) }}" placeholder="https://...">
+                    @error('link')<small class="honor-error">{{ $message }}</small>@enderror
+                </label>
+            </div>
+        </section>
 
         {{-- Cột phải --}}
-        <div>
-            <section class="panel">
-                <h2>Hình ảnh</h2>
+        <aside class="honor-side">
+            <section class="honor-card">
+                <h2><i class="fa-regular fa-image"></i> Hình ảnh</h2>
                 <input id="featured-image-id" type="hidden" name="image_id" value="{{ old('image_id', $honor->image_id) }}">
-                <div id="featured-preview" class="featured-preview {{ $honor->image ? 'has-image' : '' }}" style="height: 200px; max-width: 100%; margin-bottom: 12px;">
+                <div id="featured-preview" class="featured-preview honor-preview {{ $honor->image ? 'has-image' : '' }}">
                     @if($honor->image)
                     <img src="{{ $honor->image->url }}" alt="{{ $honor->image->alt_text }}">
                     @else
@@ -85,37 +81,38 @@
                     <span>Chọn hình ảnh</span>
                     @endif
                 </div>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <div class="honor-image-actions">
                     <button type="button" class="media-modal-open">
                         {{ $honor->image ? 'Thay đổi hình ảnh' : 'Chọn hình ảnh' }}
                     </button>
-                    <button type="button" id="remove-featured" {{ $honor->image ? '' : 'hidden' }} style="background: #dc3545; color: white; border: 0; padding: 10px 16px; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                    <button type="button" id="remove-featured" class="honor-remove-image" {{ $honor->image ? '' : 'hidden' }}>
                         <i class="fa-solid fa-trash"></i> Xóa ảnh
                     </button>
                 </div>
-                @error('image_id')<span class="error-msg" style="display: block; margin-top: 8px;">{{ $message }}</span>@enderror
+                @error('image_id')<small class="honor-error">{{ $message }}</small>@enderror
             </section>
 
-            <section class="panel">
-                <h2>Hiển thị</h2>
-                <label class="field @error('sort_order') error @enderror" style="margin-bottom: 16px;">
-                    Thứ tự sắp xếp
-                    <input type="number" name="sort_order" value="{{ old('sort_order', $honor->sort_order ?? 0) }}" min="0" style="width: 100%;">
-                    <small style="display: block; margin-top: 4px; color: #666; font-size: 11px;">Số nhỏ hơn sẽ hiển thị trước</small>
-                    @error('sort_order')<span class="error-msg">{{ $message }}</span>@enderror
+            <section class="honor-card">
+                <h2><i class="fa-solid fa-eye"></i> Hiển thị</h2>
+                <label class="honor-field @error('sort_order') has-error @enderror">
+                    <span>Thứ tự sắp xếp</span>
+                    <input type="number" name="sort_order" value="{{ old('sort_order', $honor->sort_order ?? 0) }}" min="0">
+                    <small class="honor-hint">Số nhỏ hơn sẽ hiển thị trước</small>
+                    @error('sort_order')<small class="honor-error">{{ $message }}</small>@enderror
                 </label>
 
-                <label class="field checkbox-field" style="display: flex; align-items: center; gap: 12px; padding: 12px; background: #f8f9fa; border-radius: 6px; cursor: pointer;">
-                    <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $honor->is_active ?? true)) style="width: 20px; height: 20px; cursor: pointer;">
-                    <span style="font-weight: 600; font-size: 14px;">Kích hoạt hiển thị</span>
+                <label class="honor-switch">
+                    <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $honor->is_active ?? true))>
+                    <span class="honor-switch-track"></span>
+                    <span class="honor-switch-label">Kích hoạt hiển thị</span>
                 </label>
             </section>
 
-            <div class="form-actions" style="padding: 0;">
-                <button type="submit" class="btn"><i class="fa-solid fa-check"></i> {{ $honor->exists ? 'Cập nhật' : 'Tạo mới' }}</button>
-                <a href="{{ route('admin.honors.index') }}" class="btn secondary">Hủy</a>
+            <div class="honor-form-actions">
+                <a href="{{ route('admin.honors.index') }}">Hủy</a>
+                <button type="submit"><i class="fa-solid fa-check"></i> {{ $honor->exists ? 'Cập nhật' : 'Tạo mới' }}</button>
             </div>
-        </div>
+        </aside>
 
     </div>
 </form>

@@ -1,0 +1,2 @@
+{{-- Đối tượng dự thi của dự án: chỉ hiện khi cán bộ chọn nhiều đối tượng. Biến: $competition, $projectAudienceId. --}}
+  <label data-project-audience-field hidden>Đối tượng dự thi của dự án *<select name="audience_id"><option value="">Chọn đối tượng</option>@foreach($competition->audiences as $item)<option value="{{ $item->id }}" @selected(old('audience_id',$projectAudienceId??null)==$item->id)>{{ $item->name }}</option>@endforeach</select></label>

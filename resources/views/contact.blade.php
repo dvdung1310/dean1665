@@ -16,472 +16,171 @@ $contactMapEmbed = '<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12
 @endphp
 
 <style>
-    body {
-        background: #fff !important
-    }
-
-    .contact-container {
-        max-width: 1200px;
-        margin: 30px auto;
-        padding: 0 20px;
-        background: #fff !important
-    }
-
-    .contact-grid {
-        display: grid;
-        grid-template-columns: 1fr 380px;
-        gap: 30px;
-        align-items: start;
-        background: #fff !important
-    }
-
-    .contact-map-section {
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        border-radius: 12px;
-        padding: 30px;
-        box-shadow: 0 0 10px rgba(0, 0, 0, 0.2)
-    }
-
-    .contact-map {
-        width: 100%;
-        height: 300px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-        overflow: hidden
-    }
-
-    .contact-map iframe {
-        width: 100%;
-        height: 100%;
-        border: 0
-    }
-
-    .contact-info {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 20px;
-        margin-top: 20px
-    }
-
-    .contact-info-item {
-        text-align: center;
-        padding: 30px 20px;
-        background: rgb(240, 240, 240);
-        border-radius: 8px;
-        border: 1px solid rgb(225, 225, 225);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 0 10px rgba(0, 0, 0, 0.2)
-    }
-
-    .contact-info-item i {
-        font-size: 40px;
-        color: #F37322;
-        margin-bottom: 12px;
-        display: block
-    }
-
-    .contact-info-item h3 {
-        font-size: 15px;
-        font-weight: 700;
-        color: #1a1a1a;
-        margin: 0 0 10px;
-        text-transform: uppercase
-    }
-
-    .contact-info-item p {
-        font-size: 14px;
-        color: #666;
-        margin: 0;
-        line-height: 1.5
-    }
-
-    .contact-form-section {
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        border-radius: 12px;
-        padding: 30px
-    }
-    .contact-form-section h2 {
-        font-size: 18px;
-        font-weight: 700;
-        color: #1a1a1a;
-        margin: 0 0 20px;
-        padding-bottom: 12px;
-        border-bottom: 2px solid #F37322
-    }
-
-    .contact-form .field {
-        margin-bottom: 16px
-    }
-
-    .contact-form .field label {
-        display: block;
-        font-size: 13px;
-        font-weight: 600;
-        color: #374151;
-        margin-bottom: 6px
-    }
-
-    .contact-form .field input,
-    .contact-form .field select,
-    .contact-form .field textarea {
-        width: 100%;
-        padding: 10px 12px;
-        background: rgb(245, 245, 245) !important;
-        color: #495057 !important;
-        border: 1px solid #ced4da !important;
-        border-radius: 6px;
-        font-size: 14px;
-        transition: border .2s, background .2s
-    }
-
-    .contact-form .field input:focus,
-    .contact-form .field textarea:focus,
-    .contact-form .field select:focus {
-        outline: 0;
-        border-color: #0b3d91 !important;
-        background: #fff !important
-    }
-
-    .contact-form .field-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px
-    }
-
-    .contact-form .error-msg {
-        color: #dc2626;
-        font-size: 12px;
-        margin-top: 4px;
-        display: block
-    }
-
-    .contact-form .btn-submit {
-        background: #F37322;
-        color: #fff;
-        border: 0;
-        padding: 12px 24px;
-        border-radius: 6px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        width: 100%;
-        transition: background .2s;
-        position: relative
-    }
-
-    .contact-form .btn-submit:hover:not(:disabled) {
-        background: #d85f1a
-    }
-
-    .contact-form .btn-submit:disabled {
-        opacity: 0.7;
-        cursor: not-allowed
-    }
-
-    .contact-form .btn-submit .spinner {
-        display: none;
-        width: 16px;
-        height: 16px;
-        border: 2px solid rgba(255, 255, 255, 0.3);
-        border-top-color: #fff;
-        border-radius: 50%;
-        animation: spin 0.6s linear infinite;
-        margin-right: 8px
-    }
-
-    .contact-form .btn-submit.loading .spinner {
-        display: inline-block
-    }
-
-    @keyframes spin {
-        to {
-            transform: rotate(360deg)
-        }
-    }
-
-    .contact-form .success-msg {
-        background: #d1fae5;
-        color: #065f46;
-        padding: 16px 20px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-        font-size: 15px;
-        font-weight: 600;
-        border: 2px solid #10b981;
-        animation: slideDown 0.3s ease-out
-    }
-
-    .contact-form .error-msg {
-        background: #fee2e2;
-        color: #dc2626;
-        padding: 16px 20px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-        font-size: 15px;
-        font-weight: 600;
-        border: 2px solid #ef4444
-    }
-
-    @keyframes slideDown {
-        from {
-            opacity: 0;
-            transform: translateY(-10px)
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0)
-        }
-    }
-
-    .related-posts {
-        position: sticky;
-        top: 100px
-    }
-
-    .related-posts h2 {
-        font-size: 18px;
-        font-weight: 700;
-        color: #1a1a1a;
-        margin: 0 0 20px;
-        padding-bottom: 12px;
-        border-bottom: 2px solid #F37322
-    }
-
-    .related-post {
-        display: flex;
-        gap: 12px;
-        padding-bottom: 16px !important;
-        margin-bottom: 16px !important;
-        border-bottom: 1px solid #f0f0f0;
-        box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
-        padding: 12px;
-        border-radius: 8px;
-        background: #fff
-    }
-
-    .related-post:last-child {
-        border: 0;
-        margin-bottom: 0;
-        padding-bottom: 0
-    }
-
-    .related-post img {
-        width: 90px;
-        height: 70px;
-        object-fit: cover;
-        border-radius: 6px;
-        flex-shrink: 0
-    }
-
-    .related-post-content h3 {
-        margin: 0 0 6px;
-        font-size: 14px;
-        line-height: 1.4
-    }
-
-    .related-post-content h3 a {
-        color: #1a1a1a;
-        text-decoration: none;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden
-    }
-
-    .related-post-content h3 a:hover {
-        color: #F37322
-    }
-
-    .related-post-meta {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-size: 12px;
-        color: #999
-    }
-
-    @media(max-width:1024px) {
-        .contact-grid {
-            grid-template-columns: 1fr
-        }
-
-        .related-posts {
-            position: static;
-            margin-top: 30px
-        }
-    }
-
-    @media(max-width:768px) {
-        .contact-info {
-            grid-template-columns: 1fr
-        }
-
-        .contact-form .field-row {
-            grid-template-columns: 1fr
-        }
-    }
+.contact-page{padding:40px 0 64px;background:#f5f7fb}
+.contact-head{margin:0 0 24px}
+.contact-head span{color:#ef7424;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.contact-head h1{margin:6px 0 8px;color:#0f2148;font-size:34px;font-weight:800;line-height:1.25}
+.contact-head p{max-width:760px;margin:0;color:#5b6577;font-size:15px;line-height:1.7}
+.contact-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 24px}
+.contact-card{display:flex;align-items:center;gap:14px;min-width:0;padding:18px 20px;border:1px solid #e1e7f0!important;border-radius:12px!important;background:#fff;color:inherit;text-decoration:none;transition:border-color .2s,box-shadow .2s}
+a.contact-card:hover,a.contact-card:focus-visible{border-color:#ef7424!important;box-shadow:0 8px 22px #0f21481a}
+.contact-card>i{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:12px!important;background:#fff1e8;color:#ef7424;font-size:19px}
+.contact-card span{display:grid;gap:3px;min-width:0}
+.contact-card small{color:#7a8496;font-size:12.5px;font-weight:600}
+.contact-card b{color:#0f2148;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.contact-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+.contact-main{display:grid;gap:24px;min-width:0}
+.contact-box{padding:24px;border:1px solid #e1e7f0!important;border-radius:14px!important;background:#fff}
+.contact-box>h2{display:flex;align-items:center;gap:12px;margin:0 0 18px;color:#0f2148;font-size:20px;font-weight:800}
+.contact-box>h2>i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px!important;background:#eaf0fb;color:#0b3d91;font-size:16px}
+.contact-box>h2>i.is-hot{background:linear-gradient(135deg,#ff9a3d,#ef4f24);color:#fff}
+.contact-map{height:300px;overflow:hidden;border:1px solid #e1e7f0!important;border-radius:14px!important;background:#e9eef5}
+.contact-map iframe{display:block;width:100%;height:100%;border:0}
+.contact-form .field{margin-bottom:16px}
+.contact-form .field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.contact-form label{display:block;margin-bottom:6px;color:#344054;font-size:13.5px;font-weight:600}
+.contact-form label em{color:#d92d20;font-style:normal}
+.contact-form .field :is(input,select,textarea){box-sizing:border-box;width:100%;height:46px;padding:0 14px;border:1px solid #cfd8e5!important;border-radius:8px!important;background:#fff!important;color:#101828!important;font:inherit;font-size:14.5px;transition:border-color .2s,box-shadow .2s}
+.contact-form .field textarea{height:auto;min-height:140px;padding:12px 14px;line-height:1.6;resize:vertical}
+.contact-form .field :is(input,select,textarea):focus{outline:0;border-color:#0b3d91!important;box-shadow:0 0 0 3px #dbe6f7}
+.contact-form .field [aria-invalid=true]{border-color:#f04438!important}
+.contact-form .field-error{display:block;margin-top:5px;color:#b42318;font-size:12.5px}
+.contact-notice{display:flex;align-items:center;gap:10px;margin:0 0 18px;padding:13px 16px;border:1px solid #abefc6!important;border-radius:10px!important;background:#ecfdf3;color:#067647;font-size:14.5px;font-weight:600}
+.contact-notice.is-error{border-color:#fecdca!important;background:#fef3f2;color:#b42318}
+.contact-form__foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-top:4px}
+.contact-form .btn-submit{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:180px;height:48px;margin-left:auto;padding:0 28px;border:0;border-radius:8px!important;background:#ef7424;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:background .2s}
+.contact-form .btn-submit:hover:not(:disabled){background:#d95c12}
+.contact-form .btn-submit:disabled{opacity:.7;cursor:not-allowed}
+.contact-form .spinner{display:none;width:16px;height:16px;border:2px solid #ffffff55!important;border-top-color:#fff!important;border-radius:50%!important;animation:contact-spin .6s linear infinite}
+.contact-form .btn-submit.loading .spinner{display:inline-block}.contact-form .btn-submit.loading .fa-paper-plane{display:none}
+@keyframes contact-spin{to{transform:rotate(360deg)}}
+.related-posts{position:sticky;top:24px;min-width:0}
+.related-post{display:flex;gap:12px;padding:12px 0;border-top:1px solid #edf1f6!important}
+.related-post:first-of-type{padding-top:0;border-top:0!important}
+.related-post:last-child{padding-bottom:0}
+.related-post__thumb{position:relative;flex:none;width:96px;height:70px;overflow:hidden;border-radius:8px!important;background:#eaf0fb;color:#0b3d91;text-decoration:none}
+.related-post__thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.related-post__thumb>i{display:grid;place-items:center;width:100%;height:100%;font-size:24px;opacity:.6}
+.related-post__rank{position:absolute;top:0;left:0;min-width:22px;padding:0 5px;border-radius:0 0 8px 0!important;background:#0b3d91;color:#fff;font-size:11.5px;font-weight:800;line-height:20px;text-align:center}
+.related-post:nth-of-type(-n+3) .related-post__rank{background:#ef7424}
+.related-post h3{margin:0 0 6px;font-size:14px;font-weight:700;line-height:1.45}
+.related-post h3 a{display:-webkit-box;overflow:hidden;color:#17233d;text-decoration:none;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.related-post h3 a:hover{color:#ef7424}
+.related-post time{color:#7a8496;font-size:12px}
+.related-empty{display:grid;justify-items:center;gap:10px;margin:0;padding:22px 0;color:#7a8496;font-size:14px}
+.related-empty i{color:#b9c5d8;font-size:30px}
+@media(max-width:1024px){.contact-grid{grid-template-columns:minmax(0,1fr)}.related-posts{position:static}}
+@media(max-width:768px){.contact-page{padding:26px 0 44px}.contact-head h1{font-size:27px}.contact-cards{grid-template-columns:minmax(0,1fr);gap:10px}.contact-card{padding:14px 16px}.contact-box{padding:18px 16px}.contact-map{height:240px}}
+@media(max-width:560px){.contact-form .field-row{grid-template-columns:minmax(0,1fr);gap:0}.contact-form .btn-submit{width:100%}}
 </style>
 
-<div class="contact-container" style="background:#fff!important;">
-    <div class="contact-grid" style="background:#fff!important;">
-        <div style="background:#fff!important;">
-            {{-- Map & Info Section --}}
-            <div class="contact-map-section" style="background:#fff!important;">
-                <div class="contact-map">
-                    {!! $contactMapEmbed !!}
-                </div>
+<section class="contact-page">
+<div class="container">
+    <header class="contact-head">
+        <span>Liên hệ</span>
+        <h1>Kết nối với chúng tôi</h1>
+        <p>{{ $contactDescription }}</p>
+    </header>
 
-                <p style="font-size:14px;color:#666;line-height:1.6;margin-bottom:20px;">
-                    {{ $contactDescription }}
-                </p>
+    <div class="contact-cards">
+        <div class="contact-card"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span><small>Địa chỉ</small><b>{{ $contactAddress }}</b></span></div>
+        <a class="contact-card" href="tel:{{ preg_replace('/[^0-9+]/', '', $contactPhone) }}"><i class="fa-solid fa-phone" aria-hidden="true"></i><span><small>Điện thoại</small><b>{{ $contactPhone }}</b></span></a>
+        <a class="contact-card" href="mailto:{{ $contactEmail }}"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span><small>Email</small><b>{{ $contactEmail }}</b></span></a>
+    </div>
 
-                <div class="contact-info">
-                    <div class="contact-info-item">
-                        <i class="fa-solid fa-location-dot"></i>
-                        <h3>ĐỊA CHỈ</h3>
-                        <p>{{ $contactAddress }}</p>
-                    </div>
-                    <div class="contact-info-item">
-                        <i class="fa-solid fa-phone"></i>
-                        <h3>SĐT</h3>
-                        <p>{{ $contactPhone }}</p>
-                    </div>
-                    <div class="contact-info-item">
-                        <i class="fa-solid fa-envelope"></i>
-                        <h3>EMAIL</h3>
-                        <p>{{ $contactEmail }}</p>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Contact Form --}}
-            <div class="contact-form-section" style="margin-top:30px;background:#fff!important;">
-                <h2>GỬI PHẢN HỒI</h2>
+    <div class="contact-grid">
+        <div class="contact-main">
+            <section class="contact-box">
+                <h2><i class="fa-regular fa-comment-dots" aria-hidden="true"></i> Gửi phản hồi</h2>
 
                 @if(session('contact_success'))
-                <div class="success-msg" style="display:flex;align-items:center;gap:10px;">
-                    <i class="fa-solid fa-circle-check" style="font-size:20px;"></i>
-                    <span>{{ session('contact_success') }}</span>
-                </div>
+                <div class="contact-notice success-msg" role="status"><i class="fa-solid fa-circle-check"></i><span>{{ session('contact_success') }}</span></div>
                 @endif
-
                 @if($errors->any())
-                <div class="error-msg" style="background:#fee;color:#c00;padding:12px;border-radius:6px;margin-bottom:16px;font-size:14px;">
-                    <i class="fa-solid fa-circle-exclamation"></i> {{ $errors->first() }}
-                </div>
+                <div class="contact-notice is-error" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ $errors->first() }}</span></div>
                 @endif
 
                 <form class="contact-form" method="POST" action="{{ route('contact.store') }}">
                     @csrf
-
                     <div class="field-row">
                         <div class="field">
-                            <label>Họ và tên</label>
-                            <input type="text" name="name" value="{{ old('name') }}" placeholder="Họ và tên" required>
-                            @error('name')<span class="error-msg">{{ $message }}</span>@enderror
+                            <label for="contact-name">Họ và tên <em>*</em></label>
+                            <input id="contact-name" type="text" name="name" value="{{ old('name') }}" placeholder="Nhập họ và tên" autocomplete="name" required @error('name') aria-invalid="true" @enderror>
+                            @error('name')<span class="field-error">{{ $message }}</span>@enderror
                         </div>
                         <div class="field">
-                            <label>Email</label>
-                            <input type="email" name="email" value="{{ old('email') }}" placeholder="Email">
-                            @error('email')<span class="error-msg">{{ $message }}</span>@enderror
+                            <label for="contact-phone">Điện thoại <em>*</em></label>
+                            <input id="contact-phone" type="text" name="phone" value="{{ old('phone') }}" placeholder="Nhập số điện thoại" autocomplete="tel" inputmode="tel" required @error('phone') aria-invalid="true" @enderror>
+                            @error('phone')<span class="field-error">{{ $message }}</span>@enderror
                         </div>
                     </div>
-
                     <div class="field-row">
                         <div class="field">
-                            <label>Điện thoại</label>
-                            <input type="text" name="phone" value="{{ old('phone') }}" placeholder="Điện thoại" required>
-                            @error('phone')<span class="error-msg">{{ $message }}</span>@enderror
+                            <label for="contact-email">Email</label>
+                            <input id="contact-email" type="email" name="email" value="{{ old('email') }}" placeholder="Nhập email" autocomplete="email" @error('email') aria-invalid="true" @enderror>
+                            @error('email')<span class="field-error">{{ $message }}</span>@enderror
                         </div>
                         <div class="field">
-                            <label>Địa chỉ</label>
-                            <input type="text" name="address" value="{{ old('address') }}" placeholder="Địa chỉ">
+                            <label for="contact-address">Địa chỉ</label>
+                            <input id="contact-address" type="text" name="address" value="{{ old('address') }}" placeholder="Nhập địa chỉ">
                         </div>
                     </div>
-
                     <div class="field-row">
                         <div class="field">
-                            <label>Chọn chủ đề</label>
-                            <select name="subject">
+                            <label for="contact-subject">Chủ đề</label>
+                            <select id="contact-subject" name="subject">
                                 <option value="">Chủ đề bạn quan tâm</option>
-                                <option value="Hỏi về sản phẩm" {{ old('subject')=='Hỏi về sản phẩm' ? 'selected' : '' }}>Hỏi về sản phẩm</option>
-                                <option value="Hợp tác kinh doanh" {{ old('subject')=='Hợp tác kinh doanh' ? 'selected' : '' }}>Hợp tác kinh doanh</option>
-                                <option value="Khiếu nại" {{ old('subject')=='Khiếu nại' ? 'selected' : '' }}>Khiếu nại</option>
-                                <option value="Khác" {{ old('subject')=='Khác' ? 'selected' : '' }}>Khác</option>
+                                @foreach(['Hỏi về sản phẩm', 'Hợp tác kinh doanh', 'Khiếu nại', 'Khác'] as $subject)
+                                <option value="{{ $subject }}" @selected(old('subject') === $subject)>{{ $subject }}</option>
+                                @endforeach
                             </select>
                         </div>
                         <div class="field">
-                            <label>Tiêu đề</label>
-                            <input type="text" name="title" value="{{ old('title') }}" placeholder="Tiêu đề">
+                            <label for="contact-title">Tiêu đề</label>
+                            <input id="contact-title" type="text" name="title" value="{{ old('title') }}" placeholder="Nhập tiêu đề">
                         </div>
                     </div>
-
                     <div class="field">
-                        <label>Nội dung</label>
-                        <textarea name="message" rows="6" placeholder="Nội dung" required>{{ old('message') }}</textarea>
-                        @error('message')<span class="error-msg">{{ $message }}</span>@enderror
+                        <label for="contact-message">Nội dung <em>*</em></label>
+                        <textarea id="contact-message" name="message" rows="6" placeholder="Nội dung bạn muốn gửi" required @error('message') aria-invalid="true" @enderror>{{ old('message') }}</textarea>
+                        @error('message')<span class="field-error">{{ $message }}</span>@enderror
                     </div>
-
-                    {{-- reCAPTCHA và Button nằm ngang --}}
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:20px;">
+                    <div class="contact-form__foot">
                         <div>
                             <div class="g-recaptcha" data-sitekey="{{ env('RECAPTCHA_SITE_KEY') }}"></div>
-                            @error('g-recaptcha-response')
-                                <span class="error-msg" style="display:block;margin-top:8px;">{{ $message }}</span>
-                            @enderror
+                            @error('g-recaptcha-response')<span class="field-error">{{ $message }}</span>@enderror
                         </div>
-                        <button type="submit" class="btn-submit" style="width:auto;padding:12px 40px;">
-                            <span class="spinner"></span>
-                            <span class="btn-text">GỬI ĐI</span>
-                        </button>
+                        <button type="submit" class="btn-submit"><span class="spinner"></span><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span class="btn-text">Gửi đi</span></button>
                     </div>
                 </form>
-            </div>
+            </section>
+
+            <div class="contact-map">{!! $contactMapEmbed !!}</div>
         </div>
 
-        {{-- Sidebar: Related Posts --}}
         <aside class="related-posts">
-            <div class="contact-form-section sidebar-box">
-                <h2>📰 Tin xem nhiều</h2>
-                @php
-                $popularPosts = \App\Models\Post::with('featuredImage')
-                ->published()
-                ->orderBy('views', 'desc')
-                ->take(10)
-                ->get();
-                @endphp
-
-                @if($popularPosts->count())
-                @foreach($popularPosts as $item)
+            <section class="contact-box">
+                <h2><i class="fa-solid fa-fire is-hot" aria-hidden="true"></i> Tin xem nhiều</h2>
+                @php($popularPosts = \App\Models\Post::with('featuredImage')->published()->orderBy('views', 'desc')->take(10)->get())
+                @forelse($popularPosts as $item)
                 <article class="related-post">
-                    <a href="{{ route('news.show', $item->slug) }}" style="flex-shrink:0;">
-                        @if($item->featuredImage)
-                        <img src="{{ $item->featuredImage->url }}" alt="{{ $item->title }}">
-                        @else
-                        <div style="width:90px;height:70px;background:#f5f5f5;display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:28px;">📰</div>
-                        @endif
+                    <a class="related-post__thumb" href="{{ route('news.show', $item->slug) }}" tabindex="-1" aria-hidden="true">
+                        @if($item->featuredImage)<img src="{{ $item->featuredImage->url }}" alt="" loading="lazy">@else<i class="fa-regular fa-newspaper"></i>@endif
+                        <span class="related-post__rank">{{ $loop->iteration }}</span>
                     </a>
-                    <div class="related-post-content">
+                    <div>
                         <h3><a href="{{ route('news.show', $item->slug) }}">{{ $item->title }}</a></h3>
-                        <div class="related-post-meta">
-                            <span><i class="fa-regular fa-calendar"></i> {{ $item->published_at->format('d/m/Y H:i') }}</span>
-                        </div>
+                        <time datetime="{{ $item->published_at->toDateString() }}"><i class="fa-regular fa-calendar" aria-hidden="true"></i> {{ $item->published_at->format('d/m/Y') }}</time>
                     </div>
                 </article>
-                @endforeach
-                @else
-                <p style="text-align:center;color:#999;padding:20px 0;">Chưa có bài viết</p>
-                @endif
-            </div>
+                @empty
+                <p class="related-empty"><i class="fa-regular fa-newspaper" aria-hidden="true"></i> Chưa có bài viết</p>
+                @endforelse
+            </section>
         </aside>
     </div>
 </div>
+</section>
 
 @endsection
 

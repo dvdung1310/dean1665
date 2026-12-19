@@ -1,9 +1,26 @@
 @extends('layouts.admin')
 @section('title','Quản lý dự án')
 @section('content')
+@include('admin.competitions.projects.filter-styles')
+<style>
+.competition-export-menu{position:relative}
+.competition-export-menu>summary{list-style:none;cursor:pointer}
+.competition-export-menu>summary::-webkit-details-marker{display:none}
+.competition-export-menu>summary .fa-chevron-down{font-size:9px;transition:transform .15s}
+.competition-export-menu[open]>summary .fa-chevron-down{transform:rotate(180deg)}
+.competition-export-menu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:30;box-sizing:border-box;width:min(340px,calc(100vw - 48px));padding:8px;border:1px solid #cfd9e6;border-radius:9px;background:#fff;box-shadow:0 12px 30px #1018282e}
+.competition-export-menu>div>small{display:block;padding:4px 8px 6px;color:#667085;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+.competition-export-menu>div>a{display:flex;align-items:flex-start;gap:10px;padding:9px 8px;border-radius:7px;color:#172b4d;text-decoration:none}
+.competition-export-menu>div>a:hover{background:#f0f5fc}
+.competition-export-menu>div>a>i{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border-radius:6px;background:#eaf8f0;color:#15803d;font-size:12px}
+.competition-export-menu>div>a.is-private>i{background:#fef3f2;color:#b42318}
+.competition-export-menu>div>a span{display:flex;flex-direction:column;gap:2px}
+.competition-export-menu>div>a b{font-size:12px}
+.competition-export-menu>div>a em{color:#667085;font-size:10px;font-style:normal;line-height:1.4}
+@media(max-width:700px){.competition-export-menu{flex:1 1 100%}.competition-export-menu>summary{width:100%;box-sizing:border-box}}
+</style>
 <div class="competition-project-head">
     <div>
-        <h1>{{ $competition->name }}</h1>
         <p>Có <b class="competition-project-count">{{ number_format($projects->total()) }}</b> dự án trong cuộc thi.</p>
     </div>
     @if(auth()->user()->canOpenCompetitionSection($competition, 'configuration'))
@@ -13,13 +30,13 @@
     @endif
 </div>
 
-<section class="competition-project-list">
-    <form class="competition-project-filters" method="get" action="{{ route('admin.competitions.projects.index',$competition) }}">
+<section class="competition-project-list has-export-menu">
+    <form class="competition-project-filters" data-filter-collapsible method="get" action="{{ route('admin.competitions.projects.index',$competition) }}">
         <label class="competition-project-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" name="q" value="{{ $filters['q']??'' }}" placeholder="Tên hoặc mã dự án..."></label>
         <label><span>Lĩnh vực</span><select name="category_id"><option value="">Tất cả lĩnh vực</option>@foreach($categories as $id=>$name)<option value="{{ $id }}" @selected((string)($filters['category_id']??'')===(string)$id)>{{ $name }}</option>@endforeach</select></label>
-        <div>
+        <div class="project-filter-unit">
             <label><span>Đối tượng</span><select name="audience_id" data-project-filter-audience><option value="">Tất cả đối tượng</option>@foreach($audiences as $audience)<option value="{{ $audience->id }}" data-institution-group="{{ $audience->institutionGroup() }}" @selected((string) ($filters['audience_id'] ?? '') === (string) $audience->id)>{{ $audience->name }}</option>@endforeach</select></label>
-            <label><span>Sở GD&ĐT / tỉnh thành</span><select name="province_id" data-project-filter-province><option value="">Tất cả tỉnh thành</option>@foreach($provinces as $province)<option value="{{ $province->id }}" @selected((string)($filters['province_id']??'')===(string)$province->id)>{{ $province->name }}</option>@endforeach</select></label>
+            <label><span>Tỉnh/Thành phố</span><select name="province_id" data-project-filter-province><option value="">Tất cả tỉnh thành</option>@foreach($provinces as $province)<option value="{{ $province->id }}" @selected((string)($filters['province_id']??'')===(string)$province->id)>{{ $province->name }}</option>@endforeach</select></label>
             <div data-project-filter-institution @if(!in_array($audiences->find($filters['audience_id'] ?? null)?->institutionGroup(),['university','vocational']) || empty($filters['province_id'])) hidden @endif>
                 <details data-institution-picker style="position:relative;margin-top:8px">
                     <summary style="cursor:pointer">Trường GDĐH/GDNN · <span data-institution-label></span></summary>
@@ -38,9 +55,26 @@
         <label><span>Vòng thi</span><select name="current_round_id"><option value="">Tất cả vòng thi</option>@foreach($rounds as $round)<option value="{{ $round->id }}" @selected((string)($filters['current_round_id']??'')===(string)$round->id)>{{ $round->name }}</option>@endforeach</select></label>
         <label><span>Trạng thái</span><select name="status"><option value="">Tất cả trạng thái</option>@foreach($statuses as $status)<option value="{{ $status }}" @selected(($filters['status']??'')===$status)>{{ ['draft'=>'Nháp','submitted'=>'Nộp chính thức','reviewed'=>'Thẩm định'][$status] }}</option>@endforeach</select></label>
         <label class="competition-project-per-page"><span>Hiển thị</span><select name="per_page">@foreach([20,50,100,200,300,400,500] as $size)<option value="{{ $size }}" @selected($perPage===$size)>{{ $size }} dòng</option>@endforeach</select></label>
+        <div class="project-filter-actions">
+        <button type="button" class="filter-toggle" data-filter-toggle aria-expanded="false" title="Thêm bộ lọc"><i class="fa-solid fa-sliders"></i> Bộ lọc <sup>+</sup></button>
         <button class="competition-filter-submit" type="submit"><i class="fa-solid fa-filter"></i> Lọc</button>
         @if(collect($filters)->filter(fn($value)=>filled($value)&&$value!==20)->isNotEmpty())<a class="competition-filter-reset" href="{{ route('admin.competitions.projects.index',$competition) }}" title="Xóa bộ lọc"><i class="fa-solid fa-rotate-left"></i></a>@endif
-        <a class="competition-export-excel" href="{{ route('admin.competitions.projects.export', array_merge(['competition'=>$competition], request()->except(['page','per_page']))) }}"><i class="fa-solid fa-file-excel"></i> Xuất Excel</a>
+        @php
+            $exportQuery = array_merge(['competition' => $competition], request()->except(['page', 'per_page']));
+        @endphp
+        <details class="competition-export-menu">
+            <summary class="competition-export-excel"><i class="fa-solid fa-file-excel"></i> Xuất Excel <i class="fa-solid fa-chevron-down"></i></summary>
+            <div>
+                <small>Theo bộ lọc hiện tại</small>
+                <a href="{{ route('admin.competitions.reports.registrations', $exportQuery) }}"><i class="fa-solid fa-list-check"></i><span><b>01. Danh sách hồ sơ đăng ký / tiếp nhận</b><em>Bản tổng hợp – không có thông tin cá nhân chi tiết</em></span></a>
+                @if(auth()->user()->canExportPersonalData($competition))
+                    <a href="{{ route('admin.competitions.reports.registrations', $exportQuery + ['ban' => 'noi-bo']) }}" class="is-private"><i class="fa-solid fa-user-shield"></i><span><b>01. Danh sách hồ sơ – bản nội bộ</b><em>Có ngày sinh, SĐT, email thành viên, người hướng dẫn, cán bộ nộp bài</em></span></a>
+                @endif
+                <a href="{{ route('admin.competitions.projects.export', $exportQuery) }}"><i class="fa-solid fa-table"></i><span><b>Danh sách dự án kèm điểm chấm</b><em>Mẫu xuất cũ: cán bộ nộp bài, thành viên, điểm giám khảo</em></span></a>
+            </div>
+        </details>
+        </div>
+        <div class="filter-extra filter-extra-row"><label><span>Sắp xếp theo điểm</span><select name="sort"><option value="">Mới nộp trước</option><option value="score_desc" @selected(($filters['sort']??'')==='score_desc')>Điểm cao → thấp</option><option value="score_asc" @selected(($filters['sort']??'')==='score_asc')>Điểm thấp → cao</option></select></label></div>
     </form>
     <div class="competition-project-table-wrap">
         <table class="competition-project-table compact">
@@ -69,58 +103,6 @@
     @if($projects->hasPages())<div class="competition-project-pagination">{{ $projects->links() }}</div>@endif
 </section>
 <script>document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.project-round-select').forEach(select=>select.addEventListener('change',()=>{const score=select.options[select.selectedIndex].dataset.score;document.querySelector(`[data-project-score="${select.dataset.project}"]`).textContent=score!==''?Number(score).toFixed(1):'0'}));});</script>
-<script>
-(() => {
-    const audience = document.querySelector('[data-project-filter-audience]');
-    const province=document.querySelector('[data-project-filter-province]');
-    const field = document.querySelector('[data-project-filter-institution]');
-    const search = field.querySelector('[data-institution-search]');
-    const select = field.querySelector('select');
-    const picker = field.querySelector('[data-institution-picker]');
-    const label = field.querySelector('[data-institution-label]');
-    const [all, ...options] = Array.from(select.options);
-    const normalize = text => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim();
-
-    const filter = () => {
-        const selected = select.value;
-        const keyword = normalize(search.value);
-        const group=audience.selectedOptions[0]?.dataset.institutionGroup;
-        select.replaceChildren(all, ...options.filter(option =>
-            option.dataset.group===group && option.dataset.parent===province.value && (option.value===selected || normalize(option.textContent).includes(keyword))
-        ));
-        if(![...select.options].some(option=>option.value===selected))select.value='';
-        select.value = selected;
-    };
-    const sync = () => {
-        const enabled = ['university','vocational'].includes(audience.selectedOptions[0]?.dataset.institutionGroup) && Boolean(province.value);
-        field.hidden = !enabled;
-        select.disabled = !enabled;
-        if (!enabled) {
-            picker.open = false;
-            search.value = '';
-            select.value = '';
-        }
-        filter();
-        label.textContent = select.selectedOptions[0]?.textContent.trim() || all.textContent;
-    };
-
-    audience.addEventListener('change', sync);
-    province.addEventListener('change',()=>{select.value='';search.value='';sync();});
-    search.addEventListener('input', filter);
-    picker.addEventListener('toggle', () => {
-        if (picker.open) search.focus();
-    });
-    select.addEventListener('change', () => {
-        label.textContent = select.selectedOptions[0]?.textContent.trim() || all.textContent;
-        picker.open = false;
-        search.value = '';
-        filter();
-        picker.querySelector('summary').focus();
-    });
-    document.addEventListener('click', event => {
-        if (!picker.contains(event.target)) picker.open = false;
-    });
-    sync();
-})();
-</script>
+@include('admin.competitions.projects.filter-script')
+@include('admin.partials.collapsible-filters')
 @endsection

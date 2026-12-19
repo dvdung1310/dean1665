@@ -46,15 +46,16 @@ class SubmissionFileFlowTest extends TestCase
             DB::connection()->getPdo()->beginTransaction();
             \Illuminate\Foundation\Testing\RefreshDatabaseState::$migrated=false;
         }
+        Storage::fake('local');
+        $this->actingAsOfficer();
         $this->post(route('submissions.store',$competition),[
-            'status'=>'submitted','officer_name'=>'Cán bộ A','officer_position'=>'Giáo viên',
-            'officer_unit'=>'Sở GD','officer_phone'=>'0912345678','officer_email'=>'a@example.com',
+            'status'=>'submitted',
             'leader_name'=>'Học sinh B','leader_school'=>'Trường B','leader_phone'=>'0987654321',
-            'leader_email'=>'b@example.com','leader_class'=>'12A','project_title'=>'Dự án',
+            'leader_email'=>'b@example.com','leader_class'=>'12A','leader_birth_date'=>'2008-05-01','leader_task'=>'Điều phối nhóm','project_title'=>'Dự án',
             'idea'=>'Ý tưởng','description'=>'Mô tả','category_id'=>1,'audience_id'=>1,
-            'team_image_token'=>(string)Str::uuid(),'registration_letter_token'=>(string)Str::uuid(),
+            'team_image_token'=>(string)Str::uuid(),
             'project_image_tokens'=>[(string)Str::uuid()],
-        ])->assertSessionHasErrors(['explanation_token','video_token','explanation_content_pages','explanation_pages_confirmed','project_image_tokens']);
+        ])->assertSessionHasErrors(['explanation_token','video_token','explanation_content_pages','project_image_tokens']);
     }
 
     public function test_official_submission_saves_each_file_in_its_category(): void
@@ -83,20 +84,21 @@ class SubmissionFileFlowTest extends TestCase
         $pdf=fn(string $name)=>UploadedFile::fake()->createWithContent($name,"%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF");
         $video=UploadedFile::fake()->createWithContent('video.mp4',hex2bin('000000186674797069736f6d0000000069736f6d6d703431'));
         $this->assertContains($video->getMimeType(),['video/mp4','application/mp4']);
+        $this->actingAsOfficer(['audiences'=>['Khối THPT'],'unit'=>'Sở GDĐT Tỉnh A']);
+        $mentors=[['name'=>'Nguyễn Minh An','unit'=>'Trường B','role'=>'Hướng dẫn chuyên môn']];
         $fields=[
-            'status'=>'submitted','officer_name'=>'Cán bộ A','officer_position'=>'Giáo viên',
-            'officer_unit'=>'Sở GD','officer_phone'=>'0912345678','officer_email'=>'a@example.com',
+            'status'=>'submitted','mentors'=>$mentors,
             'leader_name'=>'Học sinh B','leader_school'=>'Trường B','leader_phone'=>'0987654321',
-            'leader_email'=>'b@example.com','leader_class'=>'12A','project_title'=>'Dự án',
+            'leader_email'=>'b@example.com','leader_class'=>'12A','leader_birth_date'=>'2008-05-01','leader_task'=>'Điều phối nhóm','project_title'=>'Dự án',
             'idea'=>'Ý tưởng','description'=>'Mô tả','category_id'=>$category->id,'audience_id'=>$audience->id,
             'institution_id'=>$province->id,'province_id'=>$province->id,
             'team_image_token'=>$upload('team_image',UploadedFile::fake()->image('team.jpg')),
-            'registration_letter_token'=>$upload('registration_letter',$pdf('letter.pdf')),
             'explanation_token'=>$upload('explanation',$pdf('description.pdf')),
             'video_token'=>$upload('video',$video),
-            'evidence_tokens'=>[$upload('evidence',$pdf('evidence.pdf'))],
+            'evidence_tokens'=>[$upload('evidence',$video)],
             'explanation_content_pages'=>12,'explanation_pages_confirmed'=>'1',
         ];
+        $this->post(route('submissions.store',$competition),array_replace($fields,['leader_birth_date'=>now()->subYears(16)->format('Y-m-d')]))->assertSessionHasErrors('minor_confirmation');
         $this->post(route('submissions.store',$competition),$fields)->assertRedirect(route('portal.projects'))->assertSessionHasNoErrors();
         $project=DB::table($competition->table_prefix.'projects')->first();
         $this->assertSame(12,json_decode($project->data,true)['explanation_content_pages']);
@@ -106,31 +108,36 @@ class SubmissionFileFlowTest extends TestCase
         $this->get(route('submissions.create',$competition))->assertOk()->assertDontSee('data-kind="project_image"',false);
         $this->get(route('portal.edit',[$competition,$project->id]))->assertOk()->assertSee('Video thuyết minh')->assertDontSee('data-kind="project_image"',false);
         $this->put(route('portal.update',[$competition,$project->id]),[
-            'status'=>'submitted','title'=>'Dự án cập nhật','category_id'=>$category->id,
+            'status'=>'submitted','mentors'=>$mentors,'title'=>'Dự án cập nhật','category_id'=>$category->id,
             'audience_id'=>$audience->id,'institution_id'=>$province->id,'province_id'=>$province->id,
             'idea'=>'Ý tưởng mới','description'=>'Mô tả mới',
             'explanation_content_pages'=>13,'explanation_pages_confirmed'=>'1',
         ])->assertRedirect(route('portal.show',[$competition,$project->id]))->assertSessionHasNoErrors();
         $this->assertSame(4,DB::table($competition->table_prefix.'documents')->count());
+        // Video minh chứng nằm ở mục minh chứng và phát được, không thay video thuyết minh.
+        $this->assertDatabaseHas($competition->table_prefix.'documents',['name'=>'Minh chứng bổ sung - video.mp4']);
+        $page=$this->get(route('portal.show',[$competition,$project->id]))->assertOk()->assertSeeInOrder(['Video thuyết minh - video.mp4','Minh chứng bổ sung - video.mp4']);
+        $this->assertSame(2,substr_count($page->getContent(),'<video controls'));
         $admin=User::factory()->create(['is_admin'=>true]);
         $this->actingAs($admin)->get(route('admin.competitions.projects.edit',[$competition,$project->id]))->assertOk()->assertSee('Minh chứng bổ sung')->assertDontSee('name="project_images[]"',false);
         $existingIds=DB::table($competition->table_prefix.'documents')->pluck('id')->all();
         $this->put(route('admin.competitions.projects.update',[$competition,$project->id]),[
-            'title'=>'Dự án admin sửa','category_id'=>$category->id,'audience_id'=>$audience->id,
+            'mentors'=>$mentors,'title'=>'Dự án admin sửa','category_id'=>$category->id,'audience_id'=>$audience->id,
             'institution_id'=>$province->id,'province_id'=>$province->id,'current_round_id'=>$project->current_round_id,
             'status'=>'submitted','officer_name'=>'Cán bộ A','leader_name'=>'Học sinh B',
             'idea'=>'Ý tưởng','description'=>'Mô tả','explanation_content_pages'=>14,
             'explanation_pages_confirmed'=>'1','keep_document_ids'=>$existingIds,
             'explanation'=>$pdf('thuyet-minh-moi.pdf'),
             'video'=>UploadedFile::fake()->createWithContent('video-moi.mp4',hex2bin('000000186674797069736f6d0000000069736f6d6d703431')),
-            'evidence'=>[UploadedFile::fake()->image('minh-chung.png')],
+            'evidence'=>[UploadedFile::fake()->createWithContent('minh-chung.mp4',hex2bin('000000186674797069736f6d0000000069736f6d6d703431'))],
         ])->assertRedirect(route('admin.competitions.projects.show',[$competition,$project->id]))->assertSessionHasNoErrors();
         $savedFiles=DB::table($competition->table_prefix.'documents')->get();
+        $this->assertSame(3,substr_count($this->get(route('admin.competitions.projects.show',[$competition,$project->id]))->assertOk()->getContent(),'data-preview-type="video"'));
         $this->assertSame(1,$savedFiles->filter(fn($file)=>\App\Support\SubmissionFiles::type($file)==='explanation')->count());
         $this->assertSame(1,$savedFiles->filter(fn($file)=>\App\Support\SubmissionFiles::type($file)==='video')->count());
         $this->assertSame(2,$savedFiles->filter(fn($file)=>\App\Support\SubmissionFiles::type($file)==='evidence')->count());
         $this->put(route('admin.competitions.projects.update',[$competition,$project->id]),[
-            'title'=>'Dự án admin sửa','category_id'=>$category->id,'audience_id'=>$audience->id,
+            'mentors'=>$mentors,'title'=>'Dự án admin sửa','category_id'=>$category->id,'audience_id'=>$audience->id,
             'institution_id'=>$province->id,'province_id'=>$province->id,'current_round_id'=>$project->current_round_id,
             'status'=>'submitted','officer_name'=>'Cán bộ A','leader_name'=>'Học sinh B',
             'idea'=>'Ý tưởng','description'=>'Mô tả','keep_document_ids'=>$savedFiles->pluck('id')->all(),

@@ -2,14 +2,13 @@
     <b>{{ $heading }}</b>
     <div>
         <input type="file" aria-label="{{ $heading }}" @if(isset($accept)) accept="{{ $accept }}" @endif @if($max > 1) multiple @endif>
-        <button type="button" data-upload-button>{{ $kind === 'team_image' && !empty($paths) ? 'Tải ảnh thay thế' : 'Tải lên' }}</button>
     </div>
     <small>
         @if($kind === 'team_image') Ảnh đội thi là bắt buộc. Tải ảnh mới để thay ảnh hiện tại khi lưu.
         @elseif($kind === 'registration_letter') PDF ký số hoặc bản quét có chữ ký, dấu; tối đa 50 MB. Một công văn cho đợt đăng ký của đơn vị.
         @elseif($kind === 'explanation') PDF, tối đa 20 MB. Tệp mới sẽ thay thuyết minh hiện tại.
         @elseif($kind === 'video') MP4, tối đa 3 phút và 500 MB, tối thiểu 720p.
-        @elseif($kind === 'evidence') PDF/JPG/PNG; tối đa {{ $max }} tệp, tổng {{ $competition->evidence_total_mb ?? 50 }} MB.
+        @elseif($kind === 'evidence') PDF/JPG/PNG/video MP4; tối đa {{ $max }} tệp, tổng {{ $competition->evidence_total_mb ?? 50 }} MB.
         @else Tối đa 10 ảnh dự án.
         @endif
     </small>

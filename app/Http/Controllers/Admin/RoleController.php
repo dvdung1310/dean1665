@@ -24,6 +24,9 @@ class RoleController extends Controller
                     $menuItems[$prefix.$permission][] = $label;
                 }
             }
+            foreach (config('permissions.competition_extra') as $feature => $label) {
+                $menuItems[$prefix.$feature] = [$competition->name.' · '.$label];
+            }
             foreach (array_keys($legacyLabels) as $permission) {
                 if (str_starts_with($permission, 'submissions.')) {
                     $menuItems[$prefix.$permission] ??= [];
@@ -155,6 +158,9 @@ class RoleController extends Controller
                 $prefix = 'competition.'.$competition->id.'.';
                 $items = [];
                 foreach (config('permissions.competition_menu') as $feature => [$featureLabel]) {
+                    $items[$prefix.$feature] = $featureLabel;
+                }
+                foreach (config('permissions.competition_extra') as $feature => $featureLabel) {
                     $items[$prefix.$feature] = $featureLabel;
                 }
                 foreach ($existing as $permission) {

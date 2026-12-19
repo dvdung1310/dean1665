@@ -2,46 +2,42 @@
 @section('title', $category->exists ? 'Sửa danh mục hình ảnh' : 'Thêm danh mục hình ảnh')
 @section('content')
 
-<div class="admin-title">
+<div class="honor-form-head">
     <div>
         <h1>{{ $category->exists ? 'Sửa danh mục hình ảnh' : 'Thêm danh mục hình ảnh' }}</h1>
-        <p>{{ $category->exists ? 'Cập nhật thông tin danh mục' : 'Tạo danh mục hình ảnh mới' }}</p>
+        <p>{{ $category->exists ? 'Cập nhật thông tin danh mục' : 'Tạo danh mục để nhóm các album hình ảnh.' }}</p>
     </div>
-    <a href="{{ route('admin.gallery-categories.index') }}" class="btn secondary">
-        <i class="fa-solid fa-arrow-left"></i> Quay lại
-    </a>
+    <a href="{{ route('admin.gallery-categories.index') }}" class="honor-back-btn"><i class="fa-solid fa-arrow-left"></i> Quay lại</a>
 </div>
 
 <form method="post"
     action="{{ $category->exists ? route('admin.gallery-categories.update', $category) : route('admin.gallery-categories.store') }}"
-    class="admin-form">
+    class="admin-form honor-form">
     @csrf
     @if($category->exists) @method('put') @endif
 
-    <div style="display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start;">
+    <div class="honor-form-layout">
 
         {{-- Cột trái --}}
-        <section class="panel">
-            <h2>Thông tin danh mục</h2>
-            <div class="form-grid">
-                <label class="field span-2 @error('title') error @enderror">
-                    Tiêu đề <span class="required">*</span>
+        <section class="honor-card">
+            <h2><i class="fa-solid fa-circle-info"></i> Thông tin danh mục</h2>
+            <div class="honor-grid">
+                <label class="honor-field full @error('title') has-error @enderror">
+                    <span>Tiêu đề <b>*</b></span>
                     <input type="text" name="title" value="{{ old('title', $category->title) }}"
                         maxlength="255" required placeholder="Nhập tiêu đề danh mục...">
-                    @error('title')<span class="error-msg">{{ $message }}</span>@enderror
+                    @error('title')<small class="honor-error">{{ $message }}</small>@enderror
                 </label>
             </div>
         </section>
 
         {{-- Cột phải --}}
-        <div>
-            <section class="panel">
-                <h2>Hình ảnh đại diện</h2>
+        <aside class="honor-side">
+            <section class="honor-card">
+                <h2><i class="fa-regular fa-image"></i> Hình ảnh đại diện</h2>
                 <input id="featured-image-id" type="hidden" name="image_id"
                     value="{{ old('image_id', $category->image_id) }}">
-                <div id="featured-preview"
-                    class="featured-preview {{ $category->image ? 'has-image' : '' }}"
-                    style="height:180px;max-width:100%;margin-bottom:12px;">
+                <div id="featured-preview" class="featured-preview honor-preview {{ $category->image ? 'has-image' : '' }}">
                     @if($category->image)
                         <img src="{{ $category->image->url }}" alt="{{ $category->title }}">
                     @else
@@ -49,44 +45,37 @@
                         <span>Chọn hình ảnh</span>
                     @endif
                 </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <div class="honor-image-actions">
                     <button type="button" class="media-modal-open">
                         {{ $category->image ? 'Thay đổi ảnh' : 'Chọn ảnh' }}
                     </button>
-                    <button type="button" id="remove-featured" {{ $category->image ? '' : 'hidden' }}
-                        style="background:#dc3545;color:white;border:0;padding:10px 16px;border-radius:4px;cursor:pointer;font-size:12px;">
+                    <button type="button" id="remove-featured" class="honor-remove-image" {{ $category->image ? '' : 'hidden' }}>
                         <i class="fa-solid fa-trash"></i> Xóa ảnh
                     </button>
                 </div>
-                @error('image_id')<span class="error-msg" style="display:block;margin-top:8px;">{{ $message }}</span>@enderror
+                @error('image_id')<small class="honor-error">{{ $message }}</small>@enderror
             </section>
 
-            <section class="panel">
-                <h2>Hiển thị</h2>
-                <label class="field @error('sort_order') error @enderror" style="margin-bottom:16px;">
-                    Thứ tự sắp xếp
-                    <input type="number" name="sort_order"
-                        value="{{ old('sort_order', $category->sort_order ?? 0) }}"
-                        min="0" style="width:100%;">
-                    <small style="display:block;margin-top:4px;color:#666;font-size:11px;">Số nhỏ hơn hiển thị trước</small>
-                    @error('sort_order')<span class="error-msg">{{ $message }}</span>@enderror
+            <section class="honor-card">
+                <h2><i class="fa-solid fa-eye"></i> Hiển thị</h2>
+                <label class="honor-field @error('sort_order') has-error @enderror">
+                    <span>Thứ tự sắp xếp</span>
+                    <input type="number" name="sort_order" value="{{ old('sort_order', $category->sort_order ?? 0) }}" min="0">
+                    <small class="honor-hint">Số nhỏ hơn hiển thị trước</small>
+                    @error('sort_order')<small class="honor-error">{{ $message }}</small>@enderror
                 </label>
-                <label class="field checkbox-field"
-                    style="display:flex;align-items:center;gap:12px;padding:12px;background:#f8f9fa;border-radius:6px;cursor:pointer;">
-                    <input type="checkbox" name="is_active" value="1"
-                        @checked(old('is_active', $category->is_active ?? true))
-                        style="width:20px;height:20px;cursor:pointer;">
-                    <span style="font-weight:600;font-size:14px;">Kích hoạt hiển thị</span>
+                <label class="honor-switch">
+                    <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $category->is_active ?? true))>
+                    <span class="honor-switch-track"></span>
+                    <span class="honor-switch-label">Kích hoạt hiển thị</span>
                 </label>
             </section>
 
-            <div class="form-actions" style="padding:0;">
-                <button type="submit" class="btn">
-                    <i class="fa-solid fa-check"></i> {{ $category->exists ? 'Cập nhật' : 'Tạo mới' }}
-                </button>
-                <a href="{{ route('admin.gallery-categories.index') }}" class="btn secondary">Hủy</a>
+            <div class="honor-form-actions">
+                <a href="{{ route('admin.gallery-categories.index') }}">Hủy</a>
+                <button type="submit"><i class="fa-solid fa-check"></i> {{ $category->exists ? 'Cập nhật' : 'Tạo mới' }}</button>
             </div>
-        </div>
+        </aside>
     </div>
 </form>
 

@@ -22,8 +22,17 @@ class SubmissionFiles
         if (Str::startsWith($name, \App\Http\Controllers\RegistrationLetterController::NAME_PREFIX)) return 'registration_letter';
         if (Str::startsWith($name, self::EXPLANATION)) return 'explanation';
         if (Str::startsWith($name, self::VIDEO)) return 'video';
+        if (Str::startsWith($name, self::EVIDENCE)) return 'evidence'; // Minh chứng có thể là video, không lẫn với video thuyết minh.
         if ((Str::startsWith((string)($document->mime_type ?? ''),'video/') || ($document->mime_type ?? null)==='application/mp4') && Str::endsWith(Str::lower($name),'.mp4')) return 'video';
         return 'evidence'; // Existing unclassified documents remain visible as evidence.
+    }
+
+    /** Tệp phát được dạng video: video thuyết minh hoặc video minh chứng. */
+    public static function isVideo(object $document): bool
+    {
+        $mime = (string) ($document->mime_type ?? '');
+
+        return self::type($document) === 'video' || Str::startsWith($mime, 'video/') || $mime === 'application/mp4';
     }
 
     public static function prefix(string $type): string
@@ -42,7 +51,7 @@ class SubmissionFiles
         $allowed = match ($type) {
             'explanation', 'registration_letter' => ['pdf' => ['application/pdf']],
             'video' => ['mp4' => ['video/mp4', 'application/mp4']],
-            'evidence' => ['pdf' => ['application/pdf'], 'jpg' => ['image/jpeg'], 'jpeg' => ['image/jpeg'], 'png' => ['image/png']],
+            'evidence' => ['pdf' => ['application/pdf'], 'jpg' => ['image/jpeg'], 'jpeg' => ['image/jpeg'], 'png' => ['image/png'], 'mp4' => ['video/mp4', 'application/mp4']],
             default => [],
         };
         $limit = match ($type) {
@@ -56,7 +65,7 @@ class SubmissionFiles
                 'explanation' => 'Thuyết minh phải là PDF hợp lệ, tối đa 20 MB.',
                 'video' => 'Video thuyết minh phải là MP4 hợp lệ, tối đa 500 MB.',
                 'registration_letter' => 'Công văn phải là PDF hợp lệ, tối đa 50 MB.',
-                default => 'Minh chứng phải là PDF, JPG hoặc PNG hợp lệ, tối đa 500 MB mỗi tệp.',
+                default => 'Minh chứng phải là PDF, JPG, PNG hoặc video MP4 hợp lệ, tối đa 500 MB mỗi tệp.',
             }]);
         }
     }
@@ -74,6 +83,8 @@ class SubmissionFiles
 
     public static function validateVideoMetadata(string $path): void
     {
+        // Hosting có thể khoá proc_open (disable_functions): bỏ qua ffprobe, thời lượng/độ phân giải đã được trình duyệt kiểm tra trước khi tải lên.
+        if(!function_exists('proc_open'))return;
         try {
             $probe=new Process([config('filesystems.ffprobe_binary','ffprobe'),'-v','quiet','-print_format','json','-show_format','-show_streams',$path]);
             $probe->setTimeout(20);
@@ -85,7 +96,7 @@ class SubmissionFiles
             $stream=collect($metadata['streams']??[])->firstWhere('codec_type','video');
             $height=(int)($stream['height']??0);
             if(($duration>0&&$duration>180)||($height>0&&$height<720))throw ValidationException::withMessages(['video'=>'Video tối đa 3 phút và có độ phân giải tối thiểu 720p.']);
-        } catch (\Symfony\Component\Process\Exception\ProcessFailedException|\Symfony\Component\Process\Exception\ProcessTimedOutException|\Symfony\Component\Process\Exception\RuntimeException $exception) {
+        } catch (\Symfony\Component\Process\Exception\ProcessFailedException|\Symfony\Component\Process\Exception\ProcessTimedOutException|\Symfony\Component\Process\Exception\RuntimeException|\Symfony\Component\Process\Exception\LogicException $exception) {
             // The probe is optional; browser metadata is checked before upload.
         }
     }

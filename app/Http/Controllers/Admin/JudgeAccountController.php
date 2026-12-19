@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\{Competition, User};
+use App\Models\{Competition, JudgePanel, JudgePanelMember, User};
 use App\Services\CompetitionTableManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB, Schema};
@@ -11,42 +11,42 @@ use Illuminate\Validation\Rule;
 
 class JudgeAccountController extends Controller
 {
-    private const LEADERSHIP_ROLES = ['leader' => 'Tổ trưởng', 'deputy' => 'Tổ phó'];
-
-    public function index(Request $request)
+    public function index(Request $request, CompetitionTableManager $tables)
     {
         $query=User::query()->where('is_judge',true);
         if($keyword=trim((string)$request->q))$query->where(fn($q)=>$q->where('name','like','%'.$keyword.'%')->orWhere('email','like','%'.$keyword.'%'));
         $judges = $query->orderBy('name')->paginate(20)->withQueryString();
-        $leaderships = DB::table('judge_leaderships as leadership')
-            ->join('competitions', 'competitions.id', '=', 'leadership.competition_id')
-            ->leftJoin('competition_categories as categories', 'categories.id', '=', 'leadership.category_id')
-            ->leftJoin('competition_audiences as audiences', 'audiences.id', '=', 'leadership.audience_id')
-            ->whereIntegerInRaw('leadership.user_id', $judges->pluck('id'))
-            ->orderBy('competitions.name')
-            ->get(['leadership.user_id', 'leadership.role', 'competitions.name as competition', 'categories.name as category', 'audiences.name as audience'])
-            ->groupBy('user_id');
-        return view('admin.judges.index', ['judges' => $judges, 'leaderships' => $leaderships, 'roles' => self::LEADERSHIP_ROLES]);
+        $memberships = collect();
+        foreach (Competition::orderBy('name')->get() as $competition) {
+            $table = $tables->table($competition, 'judges');
+            if (!Schema::hasTable($table)) continue;
+            $userOf = DB::table($table)->whereIntegerInRaw('user_id', $judges->pluck('id'))->pluck('user_id', 'id');
+            if ($userOf->isEmpty()) continue;
+            JudgePanelMember::with('panel')->whereIn('judge_id', $userOf->keys())
+                ->whereHas('panel', fn ($q) => $q->where('competition_id', $competition->id))->get()
+                ->each(fn ($member) => $memberships->push((object) ['user_id' => $userOf[$member->judge_id], 'competition' => $competition->name, 'panel' => $member->panel->name, 'role' => $member->role]));
+        }
+        return view('admin.judges.index', ['judges' => $judges, 'memberships' => $memberships->groupBy('user_id'), 'roles' => JudgePanelMember::ROLES]);
     }
 
-    public function create() { return $this->form(new User); }
+    public function create(CompetitionTableManager $tables) { return $this->form(new User, $tables); }
 
-    public function store(Request $request)
+    public function store(Request $request, CompetitionTableManager $tables)
     {
         $data = $this->validated($request);
-        $leaderships = $this->validatedLeaderships($request);
-        DB::transaction(function () use ($data, $leaderships) {
+        $panels = $this->validatedPanels($request, null, $tables);
+        DB::transaction(function () use ($data, $panels, $tables) {
             $judge = User::create($data + ['is_judge' => true]);
-            $this->saveLeaderships($judge, $leaderships);
+            $this->savePanels($judge, $panels, $tables);
         });
         return redirect()->route('admin.judge-accounts.index')->with('success','Đã tạo tài khoản cán bộ chấm thi.');
     }
 
-    public function edit(Request $request, User $judge_account)
+    public function edit(Request $request, User $judge_account, CompetitionTableManager $tables)
     {
         abort_unless($judge_account->is_judge,404);
         abort_if($judge_account->canAccessAdmin() && !$request->user()->is_admin, 403);
-        return $this->form($judge_account);
+        return $this->form($judge_account, $tables);
     }
 
     public function update(Request $request, User $judge_account, CompetitionTableManager $tables)
@@ -54,14 +54,12 @@ class JudgeAccountController extends Controller
         abort_unless($judge_account->is_judge,404);
         abort_if($judge_account->canAccessAdmin() && !$request->user()->is_admin, 403);
         $data=$this->validated($request,$judge_account);if(blank($data['password']??null))unset($data['password']);
-        $leaderships = $request->has('leaderships') ? $this->validatedLeaderships($request) : null;
-        DB::transaction(function () use ($judge_account, $data, $leaderships) {
+        $panels = $request->has('panels') ? $this->validatedPanels($request, $judge_account, $tables) : null;
+        DB::transaction(function () use ($judge_account, $data, $panels, $tables) {
             $judge_account->update($data);
-            if ($leaderships !== null) {
-                $this->saveLeaderships($judge_account, $leaderships);
-            }
+            foreach(Competition::all() as $competition){$table=$tables->table($competition,'judges');if(Schema::hasTable($table))DB::table($table)->where('user_id',$judge_account->id)->update(['name'=>$judge_account->name,'email'=>$judge_account->email,'updated_at'=>now()]);}
+            if ($panels !== null) $this->savePanels($judge_account, $panels, $tables);
         });
-        foreach(Competition::all() as $competition){$table=$tables->table($competition,'judges');if(Schema::hasTable($table))DB::table($table)->where('user_id',$judge_account->id)->update(['name'=>$judge_account->name,'email'=>$judge_account->email,'updated_at'=>now()]);}
         return redirect()->route('admin.judge-accounts.index')->with('success','Đã cập nhật tài khoản cán bộ chấm thi.');
     }
 
@@ -78,54 +76,71 @@ class JudgeAccountController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users')->ignore($judge?->id)],
+            'work_unit' => ['nullable', 'string', 'max:255'],
             'password' => [$judge ? 'nullable' : 'required', 'confirmed', ...\App\Support\StaffPassword::rules()],
         ]);
     }
 
-    private function form(User $judge)
+    private function form(User $judge, CompetitionTableManager $tables)
     {
-        return view('admin.judges.form', [
-            'judge' => $judge,
-            'competitions' => Competition::with(['categories', 'audiences'])->orderBy('name')->get(),
-            'leaderships' => $judge->exists
-                ? DB::table('judge_leaderships')->where('user_id', $judge->id)->get()->keyBy('competition_id')
-                : collect(),
-            'roles' => self::LEADERSHIP_ROLES,
-        ]);
-    }
-
-    private function validatedLeaderships(Request $request): array
-    {
-        $rows = $request->validate(['leaderships' => ['sometimes', 'array'], 'leaderships.*' => ['array:role,category_id,audience_id']]);
-        $leaderships = [];
-        foreach ($rows['leaderships'] ?? [] as $competitionId => $row) {
-            if (blank($row['role'] ?? null)) {
-                continue;
+        $competitions = Competition::with(['judgePanels.members', 'categories', 'audiences'])->orderBy('name')->get();
+        $roles = collect();
+        if ($judge->exists) {
+            foreach ($competitions as $competition) {
+                $judgeId = $this->competitionJudgeId($competition, $judge, $tables);
+                if (!$judgeId) continue;
+                foreach ($competition->judgePanels as $panel) {
+                    if ($member = $panel->members->firstWhere('judge_id', $judgeId)) $roles[$panel->id] = $member->role;
+                }
             }
-            abort_unless(ctype_digit((string) $competitionId) && Competition::whereKey($competitionId)->exists(), 422);
-            $key = 'leaderships.'.$competitionId;
-            $data = $request->validate([
-                $key.'.role' => ['required', Rule::in(array_keys(self::LEADERSHIP_ROLES))],
-                $key.'.category_id' => ['nullable', 'required_without:'.$key.'.audience_id', 'integer', Rule::exists('competition_categories', 'id')->where('competition_id', $competitionId)],
-                $key.'.audience_id' => ['nullable', 'integer', Rule::exists('competition_audiences', 'id')->where('competition_id', $competitionId)],
-            ], [
-                $key.'.category_id.required_without' => 'Hãy chọn lĩnh vực hoặc đối tượng dự thi cho tổ trưởng, tổ phó.',
-            ])['leaderships'][$competitionId];
-            $leaderships[] = [
-                'competition_id' => $competitionId,
-                'role' => $data['role'],
-                'category_id' => $data['category_id'] ?? null,
-                'audience_id' => $data['audience_id'] ?? null,
-            ];
         }
-        return $leaderships;
+        $judgeNames = $competitions->mapWithKeys(fn ($competition) => [$competition->id => Schema::hasTable($tables->table($competition, 'judges')) ? DB::table($tables->table($competition, 'judges'))->pluck('name', 'id') : collect()]);
+
+        return view('admin.judges.form', ['judge' => $judge, 'competitions' => $competitions, 'panelRoles' => $roles, 'roles' => JudgePanelMember::ROLES, 'judgeNames' => $judgeNames]);
     }
 
-    private function saveLeaderships(User $judge, array $leaderships): void
+    /** panels[panel_id] = vai trò ('' = không tham gia). Trả về [panel_id => role|null]. */
+    private function validatedPanels(Request $request, ?User $judge, CompetitionTableManager $tables): array
     {
-        DB::table('judge_leaderships')->where('user_id', $judge->id)->delete();
-        if ($leaderships) {
-            DB::table('judge_leaderships')->insert(array_map(fn ($row) => $row + ['user_id' => $judge->id], $leaderships));
+        $request->validate(['panels' => ['sometimes', 'array'], 'panels.*' => ['nullable', Rule::in(array_keys(JudgePanelMember::ROLES))]], ['panels.*.in' => 'Vai trò trong tổ không hợp lệ.']);
+        $input = collect($request->input('panels', []))->mapWithKeys(fn ($role, $id) => [(int) $id => filled($role) ? $role : null]);
+        $panels = JudgePanel::with('members')->whereIn('id', $input->keys())->get()->keyBy('id');
+        $errors = [];
+        foreach ($input as $panelId => $role) {
+            $panel = $panels->get($panelId);
+            if (!$panel) continue;
+            if ($role !== 'leader') continue;
+            $myId = $judge ? $this->competitionJudgeId($panel->competition, $judge, $tables) : null;
+            $leader = $panel->members->first(fn ($member) => $member->role === 'leader' && (int) $member->judge_id !== (int) $myId);
+            if ($leader) {
+                $name = DB::table($tables->table($panel->competition, 'judges'))->where('id', $leader->judge_id)->value('name');
+                $errors['panels.'.$panelId] = $panel->name.' đã có tổ trưởng '.$name.'. Mỗi tổ chỉ có một tổ trưởng.';
+            }
         }
+        if ($errors) throw \Illuminate\Validation\ValidationException::withMessages($errors);
+        return $input->filter(fn ($role, $id) => $panels->has($id))->all();
+    }
+
+    /** Đồng bộ vai trò của cán bộ trong các tổ; tự thêm cán bộ vào cuộc thi khi được xếp vào tổ. */
+    private function savePanels(User $judge, array $panels, CompetitionTableManager $tables): void
+    {
+        foreach (JudgePanel::with('competition')->whereIn('id', array_keys($panels))->get() as $panel) {
+            $role = $panels[$panel->id];
+            $judgeId = $this->competitionJudgeId($panel->competition, $judge, $tables);
+            if (!$judgeId && $role) {
+                $judgeId = DB::table($tables->table($panel->competition, 'judges'))->insertGetId(['user_id' => $judge->id, 'name' => $judge->name, 'email' => $judge->email, 'year' => (int) ($panel->competition->submission_ends_at?->format('Y') ?? now()->year), 'is_active' => true, 'data' => json_encode([]), 'created_at' => now(), 'updated_at' => now()]);
+            }
+            if (!$judgeId) continue;
+            if ($role) JudgePanelMember::updateOrCreate(['judge_panel_id' => $panel->id, 'judge_id' => $judgeId], ['role' => $role]);
+            else JudgePanelMember::where('judge_panel_id', $panel->id)->where('judge_id', $judgeId)->delete();
+        }
+    }
+
+    private function competitionJudgeId(Competition $competition, User $judge, CompetitionTableManager $tables): ?int
+    {
+        $table = $tables->table($competition, 'judges');
+        if (!Schema::hasTable($table)) return null;
+        $id = DB::table($table)->where('user_id', $judge->id)->value('id');
+        return $id ? (int) $id : null;
     }
 }

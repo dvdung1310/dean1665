@@ -40,7 +40,7 @@ class CompetitionController extends Controller
         $rounds=DB::table($tables->table($competition,'rounds'))->orderBy('sort_order')->orderBy('id')->get();
         $competition->load(['image','categories','audiences','institutions']);
         $institutions = $competition->institutionsByName();
-        $provinces=$competition->institutions->filter(fn($item)=>$item->isProvince())->sortBy('name');
+        $provinces=$competition->institutions->filter(fn($item)=>$item->isProvince())->sortBy(fn($item)=>\App\Models\CompetitionInstitution::sortKey($item->name),SORT_STRING)->values();
         $schoolsByProvince=$competition->institutions->whereNotNull('parent_id')->groupBy('parent_id');
         $unlinkedSchools=$competition->institutions->filter(fn($item)=>!$item->isProvince()&&$item->parent_id===null);
 
@@ -72,6 +72,7 @@ class CompetitionController extends Controller
             'current_round_id'=>['nullable','integer'],
             'status'=>['nullable',Rule::in(['draft','submitted','reviewed'])],
             'per_page'=>['nullable','integer',Rule::in([20,50,100,200,300,400,500])],
+            'sort'=>['nullable',Rule::in(self::SCORE_SORTS)],
         ]);
         $query=DB::table($projectsTable);
         if(filled($filters['q']??null)){
@@ -85,7 +86,9 @@ class CompetitionController extends Controller
         if(filled($filters['status']??null))$query->where('status',$filters['status']);
         $perPage=(int)($filters['per_page']??20);
         $scoresTable=$tables->table($competition,'scores');
-        $projects=$query->select($projectsTable.'.*')->selectSub(DB::table($scoresTable)->selectRaw('AVG(total_score)')->whereColumn('project_id',$projectsTable.'.id'),'average_score')->latest('submitted_at')->latest('id')->paginate($perPage)->withQueryString();
+        $query->select($projectsTable.'.*')->selectSub(DB::table($scoresTable)->selectRaw('AVG(total_score)')->whereColumn('project_id',$projectsTable.'.id'),'average_score');
+        self::orderByScore($query,$filters['sort']??null,$projectsTable,unscoredAsZero:true);
+        $projects=$query->paginate($perPage)->withQueryString();
         $projects->getCollection()->transform(function ($project) {
             $project->data=json_decode($project->data ?: '{}',true) ?: [];
             return $project;
@@ -93,7 +96,7 @@ class CompetitionController extends Controller
         $categories=$competition->categories()->pluck('name','id');
         $audiences=$competition->audiences;
         $institutions=$competition->institutionsByName();
-        $provinces=$competition->provinces;
+        $provinces=$competition->provincesByName();
         $statuses=collect(['draft','submitted','reviewed']);
         $rounds=DB::table($tables->table($competition,'rounds'))->orderBy('sort_order')->orderBy('id')->get();
         $roundScores=DB::table($scoresTable)->selectRaw('project_id, round_id, AVG(total_score) as score')->whereIn('project_id',$projects->pluck('id'))->groupBy('project_id','round_id')->get()->groupBy('project_id')->map(fn($items)=>$items->pluck('score','round_id'));
@@ -115,7 +118,20 @@ class CompetitionController extends Controller
         return view('admin.competitions.projects.index',compact('competition','projects','categories','audiences','institutions','provinces','statuses','filters','perPage','rounds','roundScores','scoreWarnings'));
     }
 
-    private function filterProjectsByInstitution(\Illuminate\Database\Query\Builder $query, Competition $competition, array $filters): void
+    /** Sắp xếp danh sách dự án theo điểm trung bình (cột average_score); dự án chưa có điểm ở cuối, hoặc tính là 0 điểm ở trang hiển thị chúng là 0. */
+    public const SCORE_SORTS=['score_desc','score_asc'];
+
+    public static function orderByScore(\Illuminate\Database\Query\Builder $query, ?string $sort, string $projectsTable, bool $unscoredAsZero = false): void
+    {
+        if(in_array($sort,self::SCORE_SORTS,true)){
+            $direction=$sort==='score_asc'?'asc':'desc';
+            if($unscoredAsZero)$query->orderByRaw('COALESCE(average_score, 0) '.$direction);
+            else $query->orderByRaw('average_score IS NULL')->orderBy('average_score',$direction);
+        }
+        $query->orderByDesc($projectsTable.'.submitted_at')->orderByDesc($projectsTable.'.id');
+    }
+
+    public static function filterProjectsByInstitution(\Illuminate\Database\Query\Builder $query, Competition $competition, array $filters): void
     {
         $institutionId = $filters['institution_id'] ?? null;
         $provinceId=$filters['province_id']??null;
@@ -140,22 +156,56 @@ class CompetitionController extends Controller
         $members=DB::table($tables->table($competition,'members'))->where('project_id',$project)->orderBy('id')->get();
         $documents=DB::table($tables->table($competition,'documents'))->where('project_id',$project)->orderBy('id')->get();
         $category=$competition->categories()->find($item->category_id);$audience=$competition->audiences()->find($item->audience_id);
-        return view('admin.competitions.projects.show',compact('competition','item','members','documents','category','audience'));
+        $review=\App\Services\ProjectReviews::for($competition,$project);
+        $roundName=$item->current_round_id?DB::table($tables->table($competition,'rounds'))->where('id',$item->current_round_id)->value('name'):null;
+        return view('admin.competitions.projects.show',compact('competition','item','members','documents','category','audience','review','roundName'));
     }
-    public function exportProjects(Request $request,Competition $competition,CompetitionTableManager $tables)
+    /** Truy vấn dự án theo đúng bộ lọc của trang Quản lý dự án (dùng chung cho các bản xuất Excel). */
+    private function exportQuery(Request $request,Competition $competition,CompetitionTableManager $tables): array
     {
         $filters=$request->validate(['q'=>['nullable','string','max:200'],'category_id'=>['nullable','integer'],'audience_id'=>['nullable','integer'],'institution_id'=>['nullable','integer'],'province_id'=>['nullable','integer'],'current_round_id'=>['nullable','integer'],'status'=>['nullable',Rule::in(['draft','submitted','reviewed'])]]);
-        $projectsTable=$tables->table($competition,'projects');$query=DB::table($projectsTable);
+        $query=DB::table($tables->table($competition,'projects'));
         if(filled($filters['q']??null)){$keyword=trim($filters['q']);$query->where(fn($builder)=>$builder->where('title','like','%'.$keyword.'%')->orWhere('code','like','%'.$keyword.'%'));}
         foreach(['category_id','audience_id','current_round_id'] as $field)if(filled($filters[$field]??null))$query->where($field,(int)$filters[$field]);
         $this->filterProjectsByInstitution($query, $competition, $filters);
         if(filled($filters['status']??null))$query->where('status',$filters['status']);
+
+        return [$query,$filters];
+    }
+
+    /** Báo cáo 01 – Danh sách hồ sơ đăng ký / tiếp nhận (bản tổng hợp hoặc bản nội bộ có thông tin cá nhân). */
+    public function exportRegistrations(Request $request,Competition $competition,CompetitionTableManager $tables,\App\Services\Reports\RegistrationReport $report)
+    {
+        $internal=$request->query('ban')==='noi-bo';
+        abort_if($internal && !$request->user()->canExportPersonalData($competition),403,'Bạn chưa được phân quyền xuất bản nội bộ có thông tin cá nhân.');
+        [$query,$filters]=$this->exportQuery($request,$competition,$tables);
+        $projects=$query->orderBy('submitted_at')->orderBy('id')->get();
+        $statusLabels=['draft'=>'Nháp','submitted'=>'Nộp chính thức','reviewed'=>'Thẩm định'];
+        $note=collect([
+            filled($filters['q']??null)?'Từ khóa "'.$filters['q'].'"':null,
+            filled($filters['category_id']??null)?'Lĩnh vực: '.$competition->categories()->whereKey($filters['category_id'])->value('name'):null,
+            filled($filters['audience_id']??null)?'Đối tượng: '.$competition->audiences()->whereKey($filters['audience_id'])->value('name'):null,
+            filled($filters['province_id']??null)?'Đơn vị: '.$competition->provinces()->whereKey($filters['province_id'])->value('name'):null,
+            filled($filters['institution_id']??null)?'Trường: '.$competition->institutions()->whereKey($filters['institution_id'])->value('name'):null,
+            filled($filters['current_round_id']??null)?'Vòng: '.DB::table($tables->table($competition,'rounds'))->where('id',$filters['current_round_id'])->value('name'):null,
+            filled($filters['status']??null)?'Trạng thái: '.$statusLabels[$filters['status']]:null,
+        ])->filter()->implode('; ');
+        $book=$report->build($competition,$projects,$internal,$note);
+        $filename='01-danh-sach-ho-so-dang-ky-'.$competition->slug.'-'.($internal?'noi-bo':'tong-hop').'-'.now()->format('Ymd-His').'.xlsx';
+
+        return response()->streamDownload(function()use($book){(new Xlsx($book))->save('php://output');$book->disconnectWorksheets();},$filename,['Content-Type'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    public function exportProjects(Request $request,Competition $competition,CompetitionTableManager $tables)
+    {
+        [$query]=$this->exportQuery($request,$competition,$tables);
         $projects=$query->orderBy('id')->get()->map(function($project){$project->data=json_decode($project->data ?: '{}',true) ?: [];return $project;});
         $projectIds=$projects->pluck('id');$categories=$competition->categories()->pluck('name','id');$audiences=$competition->audiences()->pluck('name','id');$documents=DB::table($tables->table($competition,'documents'))->whereIn('project_id',$projectIds)->get()->groupBy('project_id');$semifinalId=DB::table($tables->table($competition,'rounds'))->where('name','Vòng bán kết')->value('id');$scores=DB::table($tables->table($competition,'scores'))->whereIn('project_id',$projectIds)->when($semifinalId,fn($builder)=>$builder->where('round_id',$semifinalId))->get();$scoreMap=$scores->keyBy(fn($score)=>$score->project_id.'_'.$score->judge_id);$averageScores=$scores->groupBy('project_id')->map(fn($items)=>$items->avg('total_score'));
         $assignedJudgeIds=DB::table($tables->table($competition,'project_judge'))->whereIn('project_id',$projectIds)->distinct()->pluck('judge_id');
         $judges=DB::table($tables->table($competition,'judges'))->whereIn('id',$assignedJudgeIds->merge($scores->pluck('judge_id'))->unique())->orderBy('name')->get();
         $firstMentorColumn = 15 + $judges->count() * 3;
-        $lastColumnIndex = $firstMentorColumn + ProjectMentors::LIMIT * 3 - 1;
+        $memberColumn = $firstMentorColumn + ProjectMentors::LIMIT * 3;
+        $lastColumnIndex = $memberColumn;
         $book=new Spreadsheet();$sheet=$book->getActiveSheet();$sheet->setTitle('Danh sách dự án');$sheet->setShowGridlines(true);$sheet->mergeCells('A1:'.\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($lastColumnIndex).'1');$sheet->setCellValue('A1','Danh sách dự án '.$competition->name);
         $groups=[['A2:A3','STT'],['B2:B3','Tên dự án'],['C2:C3','Lĩnh vực'],['D2:D3','Đối tượng'],['E2:H2','Cán bộ nộp bài'],['I2:L2','Trưởng nhóm'],['M2:M3','File tài liệu'],['N2:N3','Điểm TB']];foreach($groups as [$range,$label]){$sheet->mergeCells($range);$sheet->setCellValue(explode(':',$range)[0],$label);}foreach(['E'=>'Họ tên','F'=>'Email','G'=>'Chức vụ','H'=>'Đơn vị','I'=>'Họ tên','J'=>'SĐT','K'=>'Email','L'=>'Lớp'] as $column=>$label)$sheet->setCellValue($column.'3',$label);
         $column=15;foreach($judges as $judge){$start=\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column);$end=\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column+2);$sheet->mergeCells($start.'2:'.$end.'2');$sheet->setCellValue($start.'2','Người chấm');$sheet->setCellValue($start.'3','Tên');$sheet->setCellValue(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column+1).'3','Email');$sheet->setCellValue($end.'3','Điểm');$column+=3;}
@@ -169,7 +219,20 @@ class CompetitionController extends Controller
                 $sheet->getColumnDimensionByColumn($column + $offset)->setWidth(24);
             }
         }
+        $sheet->mergeCells([$memberColumn, 2, $memberColumn, 3]);
+        $sheet->setCellValue([$memberColumn, 2], 'Thành viên đội thi (họ tên – ngày sinh – trường/lớp/ngành – vai trò – phần việc)');
+        $sheet->getColumnDimensionByColumn($memberColumn)->setWidth(70);
+        $teamMembers = DB::table($tables->table($competition, 'members'))->whereIn('project_id', $projectIds)->orderBy('id')->get()->groupBy('project_id');
         foreach ($projects as $index => $project) {
+            $lines = collect($teamMembers[$project->id] ?? [])->sortBy(fn ($m) => $m->role === 'leader' ? 0 : 1)->values()->map(function ($m, $i) {
+                $d = json_decode($m->data ?: '{}', true) ?: [];
+                $role = $m->role === 'leader' ? 'Trưởng nhóm' : (($d['team_role'] ?? null) ?: 'Thành viên');
+                $study = collect([$d['class'] ?? null, $d['school'] ?? null])->filter()->implode(', ');
+                return ($i + 1).'. '.collect([$m->name, \App\Support\ProjectMembers::date($d['birth_date'] ?? null), $study ?: '—', $role, ($d['task'] ?? null) ?: '—'])->implode(' – ');
+            });
+            $sheet->setCellValueExplicit([$memberColumn, $index + 4], $lines->implode("
+"), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->getStyle([$memberColumn, $index + 4])->getAlignment()->setWrapText(true);
             foreach ($project->data['mentors'] ?? [] as $mentorIndex => $mentor) {
                 $column = $firstMentorColumn + $mentorIndex * 3;
                 foreach (['name', 'unit', 'role'] as $offset => $field) {
@@ -192,10 +255,47 @@ class CompetitionController extends Controller
             $province=$linked?->isProvince()?$linked:$competition->provinces()->find($linked?->parent_id);
             $item->data['province']=$province?->only(['id','name']);
         }
-        $members=DB::table($tables->table($competition,'members'))->where('project_id',$project)->where('role','member')->orderBy('id')->get()->map(function($member){$member->data=json_decode($member->data ?: '{}',true) ?: [];return $member;});
+        $members=DB::table($tables->table($competition,'members'))->where('project_id',$project)->where('role','member')->orderBy('id')->get()->map(fn($member)=>\App\Support\ProjectMembers::formRow($member))->all();
         $documents=DB::table($tables->table($competition,'documents'))->where('project_id',$project)->orderBy('id')->get();$rounds=DB::table($tables->table($competition,'rounds'))->orderBy('sort_order')->get();
-        return view('admin.competitions.projects.edit',compact('competition','item','members','documents','rounds')+['categories'=>$competition->categories,'audiences'=>$competition->audiences]);
+        $account=$item->submitted_by?\App\Models\Submitter::find($item->submitted_by):null;
+        return view('admin.competitions.projects.edit',compact('competition','item','members','documents','rounds','account')+['categories'=>$competition->categories,'audiences'=>$competition->audiences]);
     }
+    /** Thông báo lỗi tiếng Việt cho form sửa dự án của ban tổ chức. */
+    private const PROJECT_FORM_MESSAGES = [
+        'required' => 'Vui lòng nhập :attribute.',
+        'max' => ':attribute vượt quá độ dài/dung lượng cho phép (:max).',
+        'min' => ':attribute phải từ :min trở lên.',
+        'email' => ':attribute không đúng định dạng email.',
+        'date' => ':attribute không phải ngày hợp lệ.',
+        'before' => ':attribute phải trước ngày hôm nay.',
+        'after' => ':attribute không hợp lệ.',
+        'integer' => ':attribute phải là số nguyên.',
+        'image' => ':attribute phải là tệp ảnh.',
+        'file' => ':attribute phải là tệp.',
+        'mimes' => ':attribute phải có định dạng: :values.',
+        'extensions' => ':attribute phải có định dạng: :values.',
+        'exists' => ':attribute không hợp lệ.',
+        'in' => ':attribute không hợp lệ.',
+        'array' => ':attribute không hợp lệ.',
+        'prohibits' => 'Chỉ chọn tệp ảnh đội thi hoặc nhập đường dẫn ảnh, không dùng cả hai.',
+    ];
+
+    private const PROJECT_FORM_ATTRIBUTES = [
+        'title' => 'tên dự án', 'category_id' => 'lĩnh vực', 'audience_id' => 'đối tượng', 'institution_id' => 'đơn vị dự thi',
+        'province_id' => 'tỉnh thành', 'current_round_id' => 'vòng hiện tại', 'status' => 'trạng thái',
+        'officer_name' => 'họ tên người đại diện', 'officer_position' => 'chức vụ người đại diện', 'officer_unit' => 'đơn vị người đại diện',
+        'officer_phone' => 'điện thoại người đại diện', 'officer_email' => 'email người đại diện',
+        'leader_name' => 'họ tên trưởng nhóm', 'leader_school' => 'trường của trưởng nhóm', 'leader_phone' => 'điện thoại trưởng nhóm',
+        'leader_email' => 'email trưởng nhóm', 'leader_class' => 'năm học/lớp của trưởng nhóm', 'leader_birth_date' => 'ngày sinh trưởng nhóm',
+        'leader_task' => 'phần việc của trưởng nhóm', 'idea' => 'ý tưởng', 'description' => 'mô tả dự án',
+        'ai_usage' => 'nội dung sử dụng AI', 'competition_history' => 'lịch sử dự thi', 'new_development' => 'phần phát triển mới',
+        'team_image' => 'ảnh đội thi', 'team_image_url' => 'đường dẫn ảnh đội thi', 'explanation_content_pages' => 'số trang nội dung thuyết minh',
+        'explanation' => 'tệp thuyết minh', 'video' => 'video thuyết minh', 'evidence' => 'minh chứng', 'evidence.*' => 'tệp minh chứng',
+        'members.*.name' => 'họ tên thành viên', 'members.*.birth_date' => 'ngày sinh thành viên', 'members.*.school' => 'trường của thành viên',
+        'members.*.class' => 'năm học/lớp của thành viên', 'members.*.team_role' => 'vai trò thành viên', 'members.*.task' => 'phần việc của thành viên',
+        'mentors.*.name' => 'họ tên người hướng dẫn', 'mentors.*.unit' => 'đơn vị người hướng dẫn', 'mentors.*.role' => 'vai trò người hướng dẫn',
+    ];
+
     public function updateProject(Request $request, Competition $competition, int $project, CompetitionTableManager $tables, \App\Services\CompetitionProjectQuota $quota)
     {
         $imageReference = static function (string $attribute, mixed $value, \Closure $fail): void {
@@ -212,24 +312,35 @@ class CompetitionController extends Controller
             }
         };
         $this->findProject($competition,$project,$tables);
+        $request->merge(['members'=>\App\Support\ProjectMembers::withoutBlankRows($request->input('members'))]);
         $data=$request->validate([
             'project_images'=>'prohibited','project_image_urls'=>'prohibited','keep_project_images'=>'prohibited',
             'title'=>'required|string|max:250','category_id'=>'required|integer','audience_id'=>'required|integer','institution_id'=>'nullable|integer','province_id'=>'nullable|integer','current_round_id'=>['required','integer',Rule::exists($tables->table($competition,'rounds'),'id')],'status'=>['required',Rule::in(['draft','submitted','reviewed'])],
-            'officer_name'=>'required|max:150','officer_position'=>'nullable|max:150','officer_unit'=>'nullable|max:200','officer_phone'=>'nullable|max:30','officer_email'=>'nullable|email|max:190',
-            'leader_name'=>'required|max:150','leader_school'=>'nullable|max:200','leader_phone'=>'nullable|max:30','leader_email'=>'nullable|email|max:190','leader_class'=>'nullable|max:100',
-            'member_name'=>'nullable|array|max:30','member_name.*'=>'nullable|max:150','member_phone.*'=>'nullable|max:30','member_email.*'=>'nullable|email|max:190','member_class.*'=>'nullable|max:100',
-            'idea'=>'nullable|string|max:10000','description'=>'nullable|string|max:30000','ai_usage'=>'nullable|string|max:5000','competition_history'=>'nullable|string|max:5000','new_development'=>'nullable|string|max:10000','team_image'=>'nullable|image|max:10240','explanation_content_pages'=>'nullable|integer|min:1|max:1000','explanation_pages_confirmed'=>'sometimes|accepted','explanation'=>'nullable|file|mimes:pdf|extensions:pdf|max:20480','video'=>'nullable|file|mimes:mp4|extensions:mp4|max:512000','evidence'=>'nullable|array|max:'.SubmissionFiles::evidenceMax($competition),'evidence.*'=>'file|mimes:pdf,jpg,jpeg,png|max:512000','keep_document_ids'=>'nullable|array','keep_document_ids.*'=>'integer',
+            'officer_name'=>'sometimes|required|max:150','officer_position'=>'nullable|max:150','officer_unit'=>'nullable|max:200','officer_phone'=>'nullable|max:30','officer_email'=>'nullable|email|max:190',
+            'leader_name'=>'required|max:150','leader_school'=>'nullable|max:200','leader_phone'=>'nullable|max:30','leader_email'=>'nullable|email|max:190','leader_class'=>'nullable|max:200','leader_birth_date'=>'nullable|date|before:today|after:1900-01-01','leader_task'=>'nullable|string|max:1000',
+            'idea'=>'nullable|string|max:10000','description'=>'nullable|string|max:30000','ai_usage'=>'nullable|string|max:5000','competition_history'=>'nullable|string|max:5000','new_development'=>'nullable|string|max:10000','team_image'=>'nullable|image|max:10240','explanation_content_pages'=>'nullable|integer|min:1|max:1000','explanation'=>'nullable|file|mimes:pdf|extensions:pdf|max:20480','video'=>'nullable|file|mimes:mp4|extensions:mp4|max:512000','evidence'=>'nullable|array|max:'.SubmissionFiles::evidenceMax($competition),'evidence.*'=>'file|mimes:pdf,jpg,jpeg,png,mp4|max:512000','keep_document_ids'=>'nullable|array','keep_document_ids.*'=>'integer',
             'team_image_url' => ['nullable', 'string', 'max:255', 'prohibits:team_image', $imageReference],
-        ] + ProjectMentors::rules(), ProjectMentors::messages());
+            'minor_confirmation' => 'nullable|boolean',
+            'category_reason' => 'nullable|string|max:2000',
+        ] + ProjectMentors::rules($request->input('status') !== 'draft') + \App\Support\ProjectMembers::rules(false), ProjectMentors::messages() + \App\Support\ProjectMembers::messages() + self::PROJECT_FORM_MESSAGES, self::PROJECT_FORM_ATTRIBUTES);
         $audience = $competition->audiences()->find($data['audience_id']);
-        abort_unless($competition->categories()->whereKey($data['category_id'])->exists() && $audience, 422);
-        if(isset($data['province_id']))abort_unless($competition->provinces()->whereKey($data['province_id'])->exists(),422);
+        $invalid = [];
+        if (!$competition->categories()->whereKey($data['category_id'])->exists()) $invalid['category_id'] = 'Lĩnh vực không thuộc cuộc thi này, vui lòng chọn lại.';
+        if (!$audience) $invalid['audience_id'] = 'Đối tượng không thuộc cuộc thi này, vui lòng chọn lại.';
+        if (isset($data['province_id']) && !$competition->provinces()->whereKey($data['province_id'])->exists()) $invalid['province_id'] = 'Tỉnh thành không hợp lệ, vui lòng chọn lại.';
+        if ($invalid) throw \Illuminate\Validation\ValidationException::withMessages($invalid);
         foreach(['explanation','video'] as $kind)if($request->hasFile($kind))SubmissionFiles::validateUploaded($request->file($kind),$kind);
         foreach($request->file('evidence',[]) as $file)SubmissionFiles::validateUploaded($file,'evidence');
         return DB::transaction(function () use ($request, $competition, $project, $tables, $quota, $data) {
             $item = DB::table($tables->table($competition, 'projects'))->where('id', $project)->lockForUpdate()->first();
             abort_unless($item, 404);
+            $activity = app(\App\Services\ProjectActivityLog::class);
+            $before = $activity->snapshot($competition, $project);
             $oldData = json_decode($item->data ?: '{}', true) ?: [];
+            // Chuyển lĩnh vực: lưu lĩnh vực ban đầu, lý do và thông báo cho đơn vị theo cấu hình.
+            if ((int) $data['category_id'] !== (int) $item->category_id && $item->category_id) {
+                app(\App\Services\ProjectReviews::class)->changeCategory($competition, $item, (int) $data['category_id'], (string) ($data['category_reason'] ?? ''), $request->user());
+            }
             $institution = $data['status']==='draft'
                 ? (isset($data['institution_id'])?$quota->institution($competition,$competition->audiences()->findOrFail($data['audience_id']),$data['institution_id']):null)
                 : $quota->reserve($competition, $data['audience_id'], $data['institution_id'] ?? null, $item);
@@ -242,7 +353,7 @@ class CompetitionController extends Controller
                 $teamImage = $data['team_image_url'] ?? $request->file('team_image')->store("competitions/{$competition->id}/teams", 'public');
                 abort_unless($teamImage, 500);
             }
-            $projectData=['institution'=>$institution?->only(['id', 'name']),'province'=>$province?->only(['id','name']),'officer'=>['name'=>$data['officer_name'],'position'=>$data['officer_position']??null,'unit'=>$data['officer_unit']??null,'phone'=>$data['officer_phone']??null,'email'=>$data['officer_email']??null],'leader'=>['name'=>$data['leader_name'],'school'=>$data['leader_school']??null,'phone'=>$data['leader_phone']??null,'email'=>$data['leader_email']??null,'class'=>$data['leader_class']??null],'idea'=>$data['idea']??null,'description'=>$data['description']??null,'explanation_content_pages'=>$data['explanation_content_pages']??null,'explanation_pages_confirmed'=>!empty($data['explanation_pages_confirmed']),'additional_info'=>['ai_usage'=>$data['ai_usage']??null,'competition_history'=>$data['competition_history']??null,'new_development'=>$data['new_development']??null],'team_image'=>$teamImage,'project_images'=>$oldData['project_images']??[]];
+            $projectData=['institution'=>$institution?->only(['id', 'name']),'province'=>$province?->only(['id','name']),'officer'=>$request->has('officer_name')?array_replace($oldData['officer']??[],['name'=>$data['officer_name'],'position'=>$data['officer_position']??null,'unit'=>$request->has('officer_unit')?($data['officer_unit']??null):($oldData['officer']['unit']??$institution?->name),'phone'=>$data['officer_phone']??null,'email'=>$data['officer_email']??null]):($oldData['officer']??[]),'leader'=>['name'=>$data['leader_name'],'school'=>$data['leader_school']??null,'phone'=>$request->has('leader_phone')?($data['leader_phone']??null):($oldData['leader']['phone']??null),'email'=>$request->has('leader_email')?($data['leader_email']??null):($oldData['leader']['email']??null),'class'=>$data['leader_class']??null,'birth_date'=>$data['leader_birth_date']??null,'task'=>$data['leader_task']??null],'idea'=>$data['idea']??null,'description'=>$data['description']??null,'explanation_content_pages'=>$data['explanation_content_pages']??null,'explanation_pages_confirmed'=>$oldData['explanation_pages_confirmed']??false,'minor_confirmation'=>$request->has('minor_confirmation')?$request->boolean('minor_confirmation'):($oldData['minor_confirmation']??false),'additional_info'=>['ai_usage'=>$data['ai_usage']??null,'competition_history'=>$data['competition_history']??null,'new_development'=>$data['new_development']??null],'team_image'=>$teamImage,'project_images'=>$oldData['project_images']??[]];
             $projectData['mentors'] = array_key_exists('mentors', $data)
                 ? ProjectMentors::filledRows($data['mentors'])
                 : ($oldData['mentors'] ?? []);
@@ -261,17 +372,16 @@ class CompetitionController extends Controller
             ]);
             DB::table($membersTable)->where('project_id', $project)->delete();
             DB::table($membersTable)->insert([
-                'project_id' => $project, 'name' => $data['leader_name'], 'email' => $data['leader_email'] ?? null,
-                'phone' => $data['leader_phone'] ?? null, 'role' => 'leader',
-                'data' => json_encode(['school' => $data['leader_school'] ?? null, 'class' => $data['leader_class'] ?? null], JSON_UNESCAPED_UNICODE),
+                'project_id' => $project, 'name' => $data['leader_name'], 'email' => $projectData['leader']['email'] ?? null,
+                'phone' => $projectData['leader']['phone'] ?? null, 'role' => 'leader',
+                'data' => json_encode(\App\Support\ProjectMembers::leaderData(['school' => $data['leader_school'] ?? null, 'class' => $data['leader_class'] ?? null, 'birth_date' => $data['leader_birth_date'] ?? null, 'task' => $data['leader_task'] ?? null]), JSON_UNESCAPED_UNICODE),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            foreach ($data['member_name'] ?? [] as $index => $name) {
-                if (blank($name)) continue;
+            foreach ($data['members'] ?? [] as $member) {
                 DB::table($membersTable)->insert([
-                    'project_id' => $project, 'name' => $name, 'email' => $data['member_email'][$index] ?? null,
-                    'phone' => $data['member_phone'][$index] ?? null, 'role' => 'member',
-                    'data' => json_encode(['class' => $data['member_class'][$index] ?? null], JSON_UNESCAPED_UNICODE),
+                    'project_id' => $project, 'name' => $member['name'], 'email' => $member['email'] ?? null,
+                    'phone' => $member['phone'] ?? null, 'role' => 'member',
+                    'data' => json_encode(\App\Support\ProjectMembers::memberData($member), JSON_UNESCAPED_UNICODE),
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
@@ -302,6 +412,7 @@ class CompetitionController extends Controller
             DB::afterCommit(function () use ($previousTeamImage, $teamImage) {
                 if ($previousTeamImage && $previousTeamImage !== $teamImage) \App\Support\ProjectAttachment::delete('public', $previousTeamImage);
             });
+            $activity->recordEdit($competition, $project, $before);
             return redirect()->route('admin.competitions.projects.show',[$competition,$project])->with('success','Đã cập nhật dự án.');
         });
     }
@@ -309,12 +420,14 @@ class CompetitionController extends Controller
     {
         $item=$this->findProject($competition,$project,$tables);$data=$request->validate(['status'=>['required',Rule::in(['draft','submitted','reviewed'])]]);
         DB::table($tables->table($competition,'projects'))->where('id',$project)->update(['status'=>$data['status'],'submitted_at'=>$data['status']==='draft'?null:($item->submitted_at??now()),'updated_at'=>now()]);
+        if($item->status!==$data['status']){$labels=\App\Services\ProjectActivityLog::STATUSES;app(\App\Services\ProjectActivityLog::class)->record($competition,$project,'status','Đổi trạng thái: '.($labels[$data['status']]??$data['status']),['Trạng thái'=>[$labels[$item->status]??$item->status,$labels[$data['status']]??$data['status']]]);}
         return back()->with('success','Đã cập nhật trạng thái dự án.');
     }
     public function updateProjectRound(Request $request, Competition $competition, int $project, CompetitionTableManager $tables)
     {
-        $this->findProject($competition,$project,$tables);$rounds=$tables->table($competition,'rounds');$data=$request->validate(['current_round_id'=>['required','integer',Rule::exists($rounds,'id')]]);
+        $item=$this->findProject($competition,$project,$tables);$rounds=$tables->table($competition,'rounds');$data=$request->validate(['current_round_id'=>['required','integer',Rule::exists($rounds,'id')]]);
         DB::table($tables->table($competition,'projects'))->where('id',$project)->update(['current_round_id'=>$data['current_round_id'],'updated_at'=>now()]);
+        app(\App\Services\ProjectActivityLog::class)->recordRound($competition,$project,(int)$item->current_round_id,(int)$data['current_round_id']);
         return back()->with('success','Đã cập nhật vòng thi của dự án.');
     }
     public function destroyProject(Competition $competition, int $project, CompetitionTableManager $tables)
@@ -324,10 +437,12 @@ class CompetitionController extends Controller
         $projectDirectory = "{$competitionDirectory}/projects/{$project}";
         $cleanupFailed = false;
 
-        DB::transaction(function () use ($projectsTable, $project, $competitionDirectory, $projectDirectory, &$cleanupFailed) {
+        DB::transaction(function () use ($competition, $projectsTable, $project, $competitionDirectory, $projectDirectory, &$cleanupFailed) {
             $query = DB::table($projectsTable)->where('id', $project);
             $item = (clone $query)->lockForUpdate()->first();
             abort_unless($item, 404);
+            $activity = app(\App\Services\ProjectActivityLog::class);
+            $activity->recordDelete($competition, $project, $activity->snapshot($competition, $project));
 
             $data = json_decode($item->data ?? '{}', true) ?: [];
             $ownedImages = collect((array) ($data['project_images'] ?? []))->push($data['team_image'] ?? null)
@@ -400,7 +515,13 @@ class CompetitionController extends Controller
             'is_active'=>['nullable','boolean'],
             'evidence_max_files'=>['nullable','integer','min:1','max:20'],
             'evidence_total_mb'=>['nullable','integer','min:1','max:500'],
-        ]);
+            'review_notify'=>['nullable','array'],'review_notify.*'=>['boolean'],
+            'review_cc'=>['nullable','string','max:1000'],
+        ],['review_cc.max'=>'Danh sách email nhận bản sao quá dài.']);
+        if($request->has('review_settings_form')){
+            $data['review_settings']=['notify'=>collect(\App\Services\ProjectReviews::DEFAULT_NOTIFY)->map(fn($default,$key)=>!empty($data['review_notify'][$key]))->all(),'cc'=>trim((string)($data['review_cc']??''))];
+        }
+        unset($data['review_notify'],$data['review_cc']);
         $data['slug']=Str::slug(($data['slug'] ?? null) ?: $data['name']);
         validator(['slug'=>$data['slug']],['slug'=>Rule::unique('competitions')->ignore($competition?->id)])->validate();
         $data['is_active']=$request->boolean('is_active');

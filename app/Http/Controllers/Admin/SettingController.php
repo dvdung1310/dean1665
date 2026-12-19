@@ -23,7 +23,7 @@ class SettingController extends Controller
     public function update(Request $request)
     {
         $data=$request->validate([
-            'site_name'=>'required|max:150','favicon_image_id'=>'nullable|exists:media,id','header_left_logo_image_id'=>'nullable|exists:media,id','header_right_logo_image_id'=>'nullable|exists:media,id','seo.*.title'=>'nullable|max:180','seo.*.description'=>'nullable|max:320','seo.*.image_id'=>'nullable|exists:media,id',
+            'site_name'=>'required|max:150','favicon_image_id'=>'nullable|exists:media,id','header_brand_logo_image_id'=>'nullable|exists:media,id','header_left_text'=>'nullable|string|max:120','header_right_text'=>'nullable|string|max:120','header_left_url'=>['nullable','string','max:500','regex:~^(https?://[^\s/]|/(?![/\\\\]))\S*$~i'],'header_right_url'=>['nullable','string','max:500','regex:~^(https?://[^\s/]|/(?![/\\\\]))\S*$~i'],'header_left_logo_image_id'=>'nullable|exists:media,id','header_right_logo_image_id'=>'nullable|exists:media,id','seo.*.title'=>'nullable|max:180','seo.*.description'=>'nullable|max:320','seo.*.image_id'=>'nullable|exists:media,id',
             'intro.title'=>'nullable|max:180','intro.content'=>'nullable|max:3000','intro.media_type'=>'nullable|in:image,video','intro.image_id'=>'nullable|exists:media,id','intro.video_url'=>'nullable|url|max:500','intro.button_text'=>'nullable|max:80','intro.button_url'=>'nullable|max:500',
             'smtp.host'=>'nullable|max:180','smtp.port'=>'nullable|integer|min:1|max:65535','smtp.username'=>'nullable|max:180','smtp.password'=>'nullable|max:500','smtp.encryption'=>'nullable|in:tls,ssl,none','smtp.from_address'=>'nullable|email|max:180','smtp.from_name'=>'nullable|max:180',
             'menu_items'=>['required','array','min:1'],
@@ -32,10 +32,17 @@ class SettingController extends Controller
             'menu_items.*.url'=>['nullable','string','max:500'],
             'menu_items.*.parent_id'=>['nullable','string','max:100'],
             'menu_items.*.enabled'=>['required','boolean'],
+            'officer.register_enabled'=>'nullable|boolean','officer.login_enabled'=>'nullable|boolean',
             'contact.address'=>'nullable|max:255','contact.phone'=>'nullable|max:50','contact.email'=>'nullable|email|max:150','contact.map_embed'=>'nullable|max:2000','contact.description'=>'nullable|max:1000',
-        ]);
+        ],['header_left_url.regex'=>'Link logo bên trái phải bắt đầu bằng https://, http:// hoặc / (ví dụ /gioi-thieu).','header_right_url.regex'=>'Link logo bên phải phải bắt đầu bằng https://, http:// hoặc / (ví dụ /gioi-thieu).']);
         Setting::put('general','site.name',$data['site_name']);
+        if(isset($data['officer']['register_enabled']))Setting::put('officer',\App\Support\OfficerPortal::REGISTER_KEY,(bool)$data['officer']['register_enabled']);
+        if(isset($data['officer']['login_enabled']))Setting::put('officer',\App\Support\OfficerPortal::LOGIN_KEY,(bool)$data['officer']['login_enabled']);
         Setting::put('general','site.favicon_image_id',$data['favicon_image_id']??null);
+        Setting::put('header','header.brand_logo_image_id',$data['header_brand_logo_image_id']??null);
+        // Để trống = ẩn dòng chữ; form không gửi lên thì giữ nguyên.
+        foreach(['left','right'] as $side)if($request->has("header_{$side}_text"))Setting::put('header',"header.{$side}_text",trim((string)($data["header_{$side}_text"]??'')));
+        foreach(['left','right'] as $side)if($request->has("header_{$side}_url"))Setting::put('header',"header.{$side}_url",trim((string)($data["header_{$side}_url"]??'')));
         Setting::put('header','header.left_logo_image_id',$data['header_left_logo_image_id']??null);
         Setting::put('header','header.right_logo_image_id',$data['header_right_logo_image_id']??null);
         foreach(['title','content','media_type','image_id','video_url','button_text','button_url'] as $field)Setting::put('home_intro',"home.intro.$field",data_get($data,"intro.$field"));

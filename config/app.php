@@ -78,7 +78,8 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    // Website chỉ có tiếng Việt: cố định để thông báo lỗi không hiện tiếng Anh khi .env đặt APP_LOCALE=en.
+    'locale' => 'vi',
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 

@@ -48,8 +48,9 @@ class NewsCategoryController extends Controller
     public function edit(NewsCategory $newsCategory)
     {
         return view('admin.news-categories.form', [
-            'category' => $newsCategory,
-            'tree'     => NewsCategory::flatTree($newsCategory->id),
+            'category'  => $newsCategory,
+            'tree'      => NewsCategory::flatTree($newsCategory->id),
+            'postCount' => $newsCategory->posts()->count(),
         ]);
     }
 
@@ -83,9 +84,21 @@ class NewsCategoryController extends Controller
                 Rule::unique('news_categories', 'slug')->ignore($category?->id)],
             'parent_id'  => ['nullable', 'exists:news_categories,id'],
             'sort_order' => 'nullable|integer|min:0',
+        ], [
+            'name.required' => 'Vui lòng nhập tên danh mục.',
+            'slug.unique'   => 'Đường dẫn này đã được dùng cho danh mục khác.',
         ]);
 
-        $data['slug']       = Str::slug($data['slug'] ?: $data['name']);
+        // Không cho chọn chính nó hoặc danh mục con của nó làm cha (tránh vòng lặp cây).
+        if ($category && filled($data['parent_id'] ?? null) && in_array((int) $data['parent_id'], $category->descendantIdsWithSelf(), true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['parent_id' => 'Không thể chọn chính danh mục này hoặc danh mục con của nó làm danh mục cha.']);
+        }
+
+        $data['slug']       = Str::slug(($data['slug'] ?? null) ?: $data['name']);
+        validator(['slug' => $data['slug']], ['slug' => ['required', Rule::unique('news_categories', 'slug')->ignore($category?->id)]], [
+            'slug.required' => 'Không tạo được đường dẫn từ tên này, vui lòng nhập slug.',
+            'slug.unique'   => 'Đường dẫn này đã được dùng cho danh mục khác.',
+        ])->validate();
         $data['sort_order'] = $data['sort_order'] ?? 0;
 
         return $data;

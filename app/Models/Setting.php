@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\Crypt;
 
 class Setting extends Model
 {
+    /** Dòng chữ cạnh logo trên đầu trang khi chưa cấu hình. */
+    public const HEADER_TEXTS=['left'=>'Cơ quan chủ trì Đề án 1665','right'=>'NovaEdu · Đơn vị đồng hành cùng Đề án 1665'];
+
     protected $fillable=['group','key','value','is_secret'];
     protected function casts(): array { return ['is_secret'=>'boolean']; }
     public function readableValue(): ?string { if(!$this->is_secret || blank($this->value))return $this->value; try{return Crypt::decryptString($this->value);}catch(\Throwable){return null;} }

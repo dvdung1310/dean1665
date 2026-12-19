@@ -4,10 +4,21 @@ return [
     'competition_menu' => [
         'statistics' => ['Thống kê', 'statistics', ['submissions.projects.view', 'submissions.rounds.manage', 'submissions.scores.view']],
         'projects' => ['Quản lý dự án', 'projects.index', ['submissions.projects.view', 'submissions.rounds.manage', 'submissions.scores.view']],
-        'criteria' => ['Tiêu chí đánh giá', 'criteria.index', ['submissions.rounds.manage']],
-        'judges' => ['Phân công chấm thi', 'judges.index', ['submissions.judges.assign']],
+        'reviews' => ['Thẩm định hồ sơ', 'reviews.index', ['submissions.projects.view', 'submissions.rounds.manage']],
         'scoring' => ['Tổng hợp điểm', 'scoring.index', ['submissions.scores.view']],
+        'results' => ['Xét chọn & giải thưởng', 'results.index', ['submissions.results.propose', 'submissions.results.approve']],
+        'talent' => ['Talent Pool', 'talent.index', ['submissions.results.propose', 'submissions.results.approve']],
+        'criteria' => ['Tiêu chí đánh giá', 'criteria.index', ['submissions.rounds.manage']],
+        'panels' => ['Tổ chấm thi', 'panels.index', ['submissions.judges.assign']],
+        'judges' => ['Phân công chấm thi', 'judges.index', ['submissions.judges.assign']],
+        'flags' => ['Gắn cờ kiểm tra', 'flags.index', ['submissions.projects.view', 'submissions.rounds.manage']],
+        'reports' => ['Báo cáo & xuất file', 'reports.index', ['submissions.projects.export', 'submissions.scores.view', 'submissions.judges.assign', 'submissions.results.propose', 'submissions.results.approve']],
         'configuration' => ['Cấu hình', 'show', ['submissions.projects.view', 'submissions.rounds.manage', 'submissions.scores.view']],
+    ],
+    // Quyền theo từng cuộc thi không gắn với mục menu.
+    'competition_extra' => [
+        'export_personal' => 'Xuất Excel bản nội bộ (có thông tin cá nhân)',
+        'approve_results' => 'Phê duyệt danh sách Chung kết, giải thưởng và Talent Pool',
     ],
     'navigation' => [
         'Tổng quan' => ['dashboard.view' => 'Xem tổng quan'],
@@ -23,7 +34,7 @@ return [
             'accounts.permissions.manage' => 'Phân quyền tính năng',
             'news.permissions.manage' => 'Phân quyền Tin tức & Sự kiện',
         ],
-        'Hệ thống' => ['banners.manage' => 'Banner', 'media.manage' => 'Thư viện ảnh', 'system.settings.manage' => 'Cấu hình website'],
+        'Hệ thống' => ['banners.manage' => 'Banner', 'media.manage' => 'Thư viện ảnh', 'system.settings.manage' => 'Cấu hình website', 'system.audit.view' => 'Nhật ký hệ thống'],
     ],
     'menu_items' => [
         'honors.content' => ['Vinh danh'],
@@ -54,6 +65,7 @@ return [
         'videos.manage' => ['Thư viện ảnh'],
         'accounts.manage' => ['Tài khoản đăng nhập admin', 'Tài khoản người đại diện', 'Tài khoản cán bộ chấm thi', 'Phân quyền tính năng'],
         'system.settings.manage' => ['Cấu hình website'],
+        'system.audit.view' => ['Nhật ký hệ thống'],
         'contacts.manage' => ['Liên hệ'],
     ],
     'groups' => [

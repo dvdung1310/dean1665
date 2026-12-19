@@ -85,6 +85,13 @@ class Post extends Model
 
     public function scopePublished(Builder $query): Builder
     {
-        return $query->where('status','published')->whereNotNull('published_at')->where('published_at','<=',now());
+        return $query->where('status','published')->whereNotNull('published_at')->where('published_at','<=',now())
+            ->where(fn (Builder $q) => $q->whereNull('expires_at')->orWhere('expires_at','>',now()));
+    }
+
+    /** Bài đang hiển thị trên website: đã đăng, đến giờ và chưa hết hạn. */
+    public function isVisible(): bool
+    {
+        return $this->status === 'published' && (bool) $this->published_at?->isPast() && !($this->expires_at && $this->expires_at->isPast());
     }
 }

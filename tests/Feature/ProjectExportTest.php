@@ -25,6 +25,7 @@ class ProjectExportTest extends TestCase
         $projects = DB::table($tables->table($competition, 'projects'));
         $matching = $projects->insertGetId(['code' => 'DA-01', 'title' => '=1+1', 'status' => 'submitted']);
         $projects->insert(['code' => 'DA-02', 'title' => 'Dự án khác', 'status' => 'submitted']);
+        $this->markProjectsValid($competition, $matching);
         $judges = DB::table($tables->table($competition, 'judges'));
         $judge = $judges->insertGetId(['name' => 'Giám khảo A', 'year' => 2027]);
         $pendingJudge = $judges->insertGetId(['name' => 'Giám khảo B', 'year' => 2027]);
@@ -64,6 +65,44 @@ class ProjectExportTest extends TestCase
         } finally {
             unlink($temporary);
         }
+    }
+
+    public function test_scoring_page_sorts_by_average_score_with_unscored_projects_last(): void
+    {
+        $competition = Competition::create([
+            'name' => 'SVS 2028', 'slug' => 'svs-2028',
+            'submission_starts_at' => now()->subDay(), 'submission_ends_at' => now()->addMonth(),
+        ]);
+        $tables = app(CompetitionTableManager::class);
+        $tables->provision($competition);
+        $round = DB::table($tables->table($competition, 'rounds'))->where('name', 'Vòng bán kết')->value('id');
+        $projects = DB::table($tables->table($competition, 'projects'));
+        $low = $projects->insertGetId(['code' => 'DA-01', 'title' => 'Dự án điểm thấp', 'status' => 'submitted']);
+        $high = $projects->insertGetId(['code' => 'DA-02', 'title' => 'Dự án điểm cao', 'status' => 'submitted']);
+        $none = $projects->insertGetId(['code' => 'DA-03', 'title' => 'Dự án chưa chấm', 'status' => 'submitted']);
+        $this->markProjectsValid($competition, $low, $high, $none);
+        $judge = DB::table($tables->table($competition, 'judges'))->insertGetId(['name' => 'Giám khảo A', 'year' => 2028]);
+        DB::table($tables->table($competition, 'scores'))->insert([
+            ['project_id' => $low, 'judge_id' => $judge, 'round_id' => $round, 'total_score' => 40],
+            ['project_id' => $high, 'judge_id' => $judge, 'round_id' => $round, 'total_score' => 90],
+        ]);
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::create([
+            'name' => 'Tổng hợp điểm', 'slug' => 'tong-hop-diem-2028',
+            'permissions' => ['competition.'.$competition->id.'.scoring'],
+        ]));
+        $page = fn (string $sort) => $this->actingAs($user->fresh())
+            ->get(route('admin.competitions.scoring.index', ['competition' => $competition, 'sort' => $sort]))->assertOk();
+
+        $page('score_desc')->assertSeeInOrder(['Dự án điểm cao', 'Dự án điểm thấp', 'Dự án chưa chấm'])->assertSee('Bộ lọc');
+        $page('score_asc')->assertSeeInOrder(['Dự án điểm thấp', 'Dự án điểm cao', 'Dự án chưa chấm']);
+
+        // Trang quản lý dự án hiển thị dự án chưa chấm là 0 điểm nên sắp xếp cũng tính là 0.
+        $admin = User::factory()->create(['is_admin' => true]);
+        $list = fn (string $sort) => $this->actingAs($admin)
+            ->get(route('admin.competitions.projects.index', ['competition' => $competition, 'sort' => $sort]))->assertOk();
+        $list('score_asc')->assertSeeInOrder(['Dự án chưa chấm', 'Dự án điểm thấp', 'Dự án điểm cao']);
+        $list('score_desc')->assertSeeInOrder(['Dự án điểm cao', 'Dự án điểm thấp', 'Dự án chưa chấm']);
     }
 
     public function test_admin_exports_only_projects_matching_the_current_filters(): void

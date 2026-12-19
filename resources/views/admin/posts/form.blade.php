@@ -1,252 +1,191 @@
 @extends('layouts.admin')
 @section('title', $post->exists ? 'Sửa bài viết' : 'Viết bài mới')
 @section('content')
+@php
+    $publishedAt = old('published_at', $post->published_at?->format('Y-m-d\TH:i'));
+    $expiresAt = old('expires_at', $post->expires_at?->format('Y-m-d\TH:i'));
+    $state = match (true) {
+        !$post->exists || $post->status !== 'published' => 'draft',
+        $post->expires_at && $post->expires_at->isPast() => 'expired',
+        $post->published_at && $post->published_at->isFuture() => 'scheduled',
+        default => 'published',
+    };
+    $stateInfo = [
+        'draft' => ['fa-regular fa-file-lines', $post->exists ? 'Bản nháp' : 'Bài viết mới', 'Chưa hiển thị trên website.'],
+        'scheduled' => ['fa-regular fa-clock', 'Đã hẹn giờ đăng', 'Tự hiển thị lúc '.$post->published_at?->format('H:i d/m/Y').'.'],
+        'published' => ['fa-solid fa-circle-check', 'Đang hiển thị', 'Đăng lúc '.$post->published_at?->format('H:i d/m/Y').'.'],
+        'expired' => ['fa-solid fa-hourglass-end', 'Đã hết hạn', 'Ẩn khỏi website từ '.$post->expires_at?->format('H:i d/m/Y').'.'],
+    ][$state];
+    $categoryId = old('news_category_id', $post->news_category_id);
+    $group = old('post_group', $post->post_group) ?? '';
+    $images = $media->filter(fn ($item) => str_starts_with((string) $item->mime_type, 'image/'));
+@endphp
+@include('admin.news.form-styles')
 
-<div class="admin-title">
+<div class="nf-head">
     <div>
+        <a class="nf-back" href="{{ route('admin.posts.index') }}"><i class="fa-solid fa-arrow-left"></i> Danh sách bài viết</a>
         <h1>{{ $post->exists ? 'Sửa bài viết' : 'Viết bài mới' }}</h1>
+        <p>Soạn nội dung, chọn danh mục và ảnh đại diện; lưu nháp hoặc đăng ngay, có thể hẹn giờ đăng.</p>
     </div>
-    <a class="btn secondary" href="{{ route('admin.posts.index') }}">
-        <i class="fa-solid fa-arrow-left"></i> Quay lại
-    </a>
+    @if($state === 'published')
+        <a class="nf-btn ghost" href="{{ route('news.show', $post->slug) }}" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> Xem trên website</a>
+    @endif
 </div>
 
-<form method="post" action="{{ $post->exists ? route('admin.posts.update', $post) : route('admin.posts.store') }}" style="background:#fff;border-radius:8px;overflow:hidden;">
+@if($errors->any())
+    <div class="nf-alert"><i class="fa-solid fa-circle-exclamation"></i> {{ $errors->first() }}</div>
+@endif
+
+<form method="post" action="{{ $post->exists ? route('admin.posts.update', $post) : route('admin.posts.store') }}" class="nf-layout" data-slug-form data-post-form>
     @csrf
     @if($post->exists) @method('put') @endif
 
-    <div style="display:grid;grid-template-columns:1fr 280px;gap:0;min-height:600px;">
+    <div class="nf-main">
+        <section class="nf-card">
+            <label class="nf-field nf-title @error('title') invalid @enderror">
+                <span>Tiêu đề <b>*</b> <small class="nf-count" data-count-for="title"></small></span>
+                <input type="text" name="title" value="{{ old('title', $post->title) }}" maxlength="220" required placeholder="Nhập tiêu đề bài viết" data-slug-source data-count="220" @unless($post->exists) autofocus @endunless>
+                @error('title')<em>{{ $message }}</em>@enderror
+            </label>
 
-        {{-- Cột trái: form chính --}}
-        <div style="padding:24px;border-right:1px solid #e5e7eb;">
-            
-            {{-- Tiêu đề --}}
-            <div style="display:grid;grid-template-columns:140px 1fr;gap:16px;margin-bottom:16px;align-items:start;">
-                <label style="font-size:13px;font-weight:500;padding-top:8px;">
-                    Tiêu đề <span style="color:red;">*</span>
+            <label class="nf-field @error('slug') invalid @enderror">
+                <span>Đường dẫn bài viết</span>
+                <div class="nf-slug">
+                    <small>/tin-tuc-su-kien/</small>
+                    <input type="text" name="slug" value="{{ old('slug', $post->slug) }}" maxlength="240" placeholder="tu-dong-tao-theo-tieu-de" data-slug-target @if($post->exists) data-slug-locked @endif>
+                    <button type="button" data-slug-regen title="Tạo lại từ tiêu đề"><i class="fa-solid fa-rotate"></i></button>
+                </div>
+                <small>Tự tạo theo tiêu đề. Đổi đường dẫn của bài đã đăng sẽ làm liên kết cũ không còn truy cập được.</small>
+                @error('slug')<em>{{ $message }}</em>@enderror
+            </label>
+
+            <label class="nf-field @error('excerpt') invalid @enderror">
+                <span>Tóm tắt <small class="nf-count" data-count-for="excerpt"></small></span>
+                <textarea name="excerpt" rows="3" maxlength="700" placeholder="1–3 câu giới thiệu bài viết; hiển thị dưới tiêu đề, trong danh sách tin và khi chia sẻ lên mạng xã hội." data-count="700">{{ old('excerpt', $post->excerpt) }}</textarea>
+                @error('excerpt')<em>{{ $message }}</em>@enderror
+            </label>
+        </section>
+
+        <section class="nf-card nf-editor">
+            <header><span><i class="fa-solid fa-pen-nib"></i></span><div><h2>Nội dung bài viết <b style="color:#d92d20">*</b></h2><p>Có thể chèn ảnh, bảng, liên kết trực tiếp trong trình soạn thảo.</p></div></header>
+            <div class="nf-field @error('content') invalid @enderror">
+                <textarea id="post-content" name="content" data-upload-url="{{ route('admin.media.upload') }}">{{ old('content', $post->content) }}</textarea>
+                @error('content')<em>{{ $message }}</em>@enderror
+            </div>
+        </section>
+
+        <details class="nf-details" @if($errors->hasAny(['video_url', 'keywords', 'tags', 'layout_id'])) open @endif>
+            <summary><i class="fa-solid fa-sliders" style="color:#0b3d91"></i> Video, từ khóa và tùy chọn khác <small>Không bắt buộc</small></summary>
+            <div>
+                <label class="nf-field @error('video_url') invalid @enderror">
+                    <span>Video YouTube / Vimeo</span>
+                    <input type="url" name="video_url" value="{{ old('video_url', $post->video_url) }}" maxlength="500" placeholder="https://www.youtube.com/watch?v=...">
+                    <small>Video được nhúng ngay dưới nội dung bài viết.</small>
+                    @error('video_url')<em>{{ $message }}</em>@enderror
                 </label>
-                <div>
-                    <input type="text" name="title" value="{{ old('title', $post->title) }}" required
-                        style="width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:4px;font-size:13px;">
-                    @error('title')<span style="color:#dc3545;font-size:12px;display:block;margin-top:4px;">{{ $message }}</span>@enderror
-                    <small style="color:#6b7280;font-size:11px;display:block;margin-top:4px;">Số ký tự: 0 | Nhập tiêu đề đủ 05 ký tự</small>
+                <div class="nf-grid-2">
+                    <label class="nf-field @error('keywords') invalid @enderror">
+                        <span>Từ khóa</span>
+                        <input type="text" name="keywords" value="{{ old('keywords', $post->keywords) }}" maxlength="1000" placeholder="khởi nghiệp, học sinh, sinh viên">
+                        <small>Phân tách bằng dấu phẩy.</small>
+                    </label>
+                    <label class="nf-field @error('tags') invalid @enderror">
+                        <span>Thẻ (tag)</span>
+                        <input type="text" name="tags" value="{{ old('tags', $post->tags) }}" maxlength="1000" placeholder="svstartup, cuộc thi">
+                        <small>Phân tách bằng dấu phẩy.</small>
+                    </label>
+                </div>
+                <div class="nf-grid-2">
+                    <label class="nf-field">
+                        <span>Trình bày ảnh trong bài</span>
+                        <select name="layout_id">
+                            <option value="">Ảnh minh họa ở đầu bài</option>
+                            <option value="1" @selected(old('layout_id', $post->layout_id) == 1)>Bố cục 1 cột</option>
+                            <option value="2" @selected(old('layout_id', $post->layout_id) == 2)>Bố cục 2 cột</option>
+                            <option value="3" @selected(old('layout_id', $post->layout_id) == 3)>Bố cục toàn màn hình</option>
+                        </select>
+                    </label>
+                    <div class="nf-field">
+                        <span>Tính năng bài viết</span>
+                        <div class="nf-checks">
+                            <input type="hidden" name="allow_comments" value="0"><label><input type="checkbox" name="allow_comments" value="1" @checked(old('allow_comments', $post->allow_comments ?? true))> Cho phép bình luận</label>
+                            <input type="hidden" name="allow_print" value="0"><label><input type="checkbox" name="allow_print" value="1" @checked(old('allow_print', $post->allow_print ?? true))> Cho phép in</label>
+                            <input type="hidden" name="allow_send" value="0"><label><input type="checkbox" name="allow_send" value="1" @checked(old('allow_send', $post->allow_send ?? true))> Cho phép gửi qua email</label>
+                            <input type="hidden" name="keep_copyright" value="0"><label><input type="checkbox" name="keep_copyright" value="1" @checked(old('keep_copyright', $post->keep_copyright ?? true))> Giữ bản quyền khi sao chép</label>
+                        </div>
+                    </div>
                 </div>
             </div>
+        </details>
+    </div>
 
-            {{-- Liên kết tĩnh --}}
-            <div style="display:grid;grid-template-columns:140px 1fr;gap:16px;margin-bottom:16px;align-items:start;">
-                <label style="font-size:13px;font-weight:500;padding-top:8px;">Liên kết tĩnh:</label>
-                <div style="display:flex;gap:8px;align-items:center;">
-                    <input type="text" name="slug" value="{{ old('slug', $post->slug) }}"
-                        style="flex:1;padding:8px 10px;border:1px solid #d1d5db;border-radius:4px;font-size:13px;">
-                    <button type="button" style="padding:8px 12px;border:1px solid #d1d5db;background:#fff;border-radius:4px;cursor:pointer;">
-                        <i class="fa-solid fa-rotate-right" style="font-size:12px;"></i>
-                    </button>
-                    @error('slug')<span style="color:#dc3545;font-size:12px;display:block;margin-top:4px;">{{ $message }}</span>@enderror
-                </div>
+    <aside class="nf-side">
+        <section class="nf-card">
+            <header><span><i class="fa-solid fa-paper-plane"></i></span><div><h2>Đăng bài</h2></div></header>
+            <div class="nf-status {{ $state }}"><i class="{{ $stateInfo[0] }}"></i><span>{{ $stateInfo[1] }}<small>{{ $stateInfo[2] }}</small></span></div>
+            <label class="nf-field @error('published_at') invalid @enderror">
+                <span>Thời gian đăng</span>
+                <input type="datetime-local" name="published_at" value="{{ $publishedAt }}" data-publish-at>
+                <small data-publish-hint>Để trống: đăng ngay khi bấm "Đăng bài". Chọn thời điểm trong tương lai để hẹn giờ.</small>
+                @error('published_at')<em>{{ $message }}</em>@enderror
+            </label>
+            <label class="nf-field @error('expires_at') invalid @enderror">
+                <span>Hết hạn hiển thị</span>
+                <input type="datetime-local" name="expires_at" value="{{ $expiresAt }}">
+                <small>Để trống nếu không có thời hạn. Hết hạn thì bài tự ẩn khỏi website.</small>
+                @error('expires_at')<em>{{ $message }}</em>@enderror
+            </label>
+            <div class="nf-actions">
+                <button type="submit" name="status" value="draft" class="nf-btn draft" formnovalidate><i class="fa-regular fa-floppy-disk"></i> {{ $post->exists && $post->status === 'published' ? 'Chuyển về nháp' : 'Lưu nháp' }}</button>
+                <button type="submit" name="status" value="published" class="nf-btn primary" data-publish-button><i class="fa-solid fa-paper-plane"></i> <span>{{ $post->exists && $post->status === 'published' ? 'Cập nhật' : 'Đăng bài' }}</span></button>
             </div>
+        </section>
 
-            {{-- Thuộc dòng sự kiện --}}
-            <div style="display:grid;grid-template-columns:140px 1fr;gap:16px;margin-bottom:16px;align-items:start;">
-                <label style="font-size:13px;font-weight:500;padding-top:8px;">Thuộc dòng sự kiện:</label>
-                <select name="news_category_id" style="padding:7px 10px;border:1px solid #d1d5db;border-radius:4px;font-size:13px;width:100%;">
-                    <option value="">Chọn nhóm tin quan hệ: tư diễn</option>
+        <section class="nf-card">
+            <header><span><i class="fa-solid fa-folder-tree"></i></span><div><h2>Danh mục</h2></div></header>
+            <label class="nf-field @error('news_category_id') invalid @enderror">
+                <select name="news_category_id">
+                    <option value="">— Chưa phân loại —</option>
                     @foreach($categories as $cat)
-                    <option value="{{ $cat->id }}" @selected(old('news_category_id', $post->news_category_id) == $cat->id)>
-                        {{ $cat->depth_prefix }}{{ $cat->name }}
-                    </option>
+                        <option value="{{ $cat->id }}" @selected((string) $categoryId === (string) $cat->id)>{{ $cat->depth_prefix }}{{ $cat->name }}@unless($cat->is_active) (đang ẩn)@endunless</option>
                     @endforeach
                 </select>
-            </div>
-
-            {{-- Hình minh họa --}}
-            <div style="display:grid;grid-template-columns:140px 1fr;gap:16px;margin-bottom:16px;align-items:start;">
-                <label style="font-size:13px;font-weight:500;padding-top:8px;">Hình minh họa</label>
-                <div>
-                    <input type="hidden" name="featured_image_id" id="featured-image-id" value="{{ old('featured_image_id', $post->featured_image_id) }}">
-                    <div id="featured-preview" style="width:150px;height:100px;border:1px solid #d1d5db;border-radius:4px;background:#f9fafb;display:flex;align-items:center;justify-content:center;margin-bottom:8px;overflow:hidden;">
-                        @if($post->featuredImage)
-                            <img src="{{ $post->featuredImage->url }}" style="max-width:100%;max-height:100%;object-fit:cover;">
-                        @else
-                            <i class="fa-regular fa-image" style="font-size:32px;color:#d1d5db;"></i>
-                        @endif
-                    </div>
-                    <button type="button" class="media-modal-open" style="padding:6px 12px;border:1px solid #d1d5db;background:#fff;border-radius:4px;font-size:12px;cursor:pointer;">
-                        Chọn hình ảnh
-                    </button>
+                @if(empty($categories))<small>Chưa có danh mục. <a href="{{ route('admin.news-categories.create') }}" target="_blank">Tạo danh mục</a></small>@endif
+                @error('news_category_id')<em>{{ $message }}</em>@enderror
+            </label>
+            <div class="nf-field">
+                <span>Nhóm tin</span>
+                <div class="nf-segment">
+                    <label><input type="radio" name="post_group" value="" @checked($group === '')><span>Thường</span></label>
+                    <label><input type="radio" name="post_group" value="featured" @checked($group === 'featured')><span>Tiêu điểm</span></label>
+                    <label><input type="radio" name="post_group" value="latest" @checked($group === 'latest')><span>Mới nhất</span></label>
                 </div>
             </div>
+            <input type="hidden" name="featured_on_homepage" value="0">
+            <label class="nf-switch">
+                <input type="checkbox" name="featured_on_homepage" value="1" @checked(old('featured_on_homepage', $post->featured_on_homepage))>
+                <i></i>
+                <span><b>Hoạt động nổi bật</b><small>Đánh dấu bài nổi bật trên trang chủ.</small></span>
+            </label>
+        </section>
 
-            {{-- Chú thích cho hình --}}
-            <div style="display:grid;grid-template-columns:140px 1fr;gap:16px;margin-bottom:16px;align-items:start;">
-                <label style="font-size:13px;font-weight:500;padding-top:8px;">Chú thích cho hình</label>
-                <input type="text" name="excerpt" value="{{ old('excerpt', $post->excerpt) }}"
-                    style="width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:4px;font-size:13px;">
+        <section class="nf-card">
+            <header><span><i class="fa-regular fa-image"></i></span><div><h2>Ảnh đại diện</h2><p>Tỉ lệ 16:9, hiển thị ở danh sách tin và khi chia sẻ.</p></div></header>
+            <input type="hidden" name="featured_image_id" id="featured-image-id" value="{{ old('featured_image_id', $post->featured_image_id) }}">
+            <div id="featured-preview" @class(['nf-image', 'media-modal-open', 'has-image' => $post->featuredImage]) role="button" tabindex="0">
+                @if($post->featuredImage)
+                    <img src="{{ $post->featuredImage->url }}" alt="{{ $post->featuredImage->alt_text }}">
+                @else
+                    <span><i class="fa-solid fa-cloud-arrow-up"></i>Bấm để chọn hoặc tải ảnh</span>
+                @endif
             </div>
-
-            {{-- Trình bày hình trong bài viết --}}
-            <div style="display:grid;grid-template-columns:140px 1fr;gap:16px;margin-bottom:24px;align-items:start;">
-                <label style="font-size:13px;font-weight:500;padding-top:8px;">Trình bày hình trong bài viết</label>
-                <select name="layout_id" style="padding:7px 10px;border:1px solid #d1d5db;border-radius:4px;font-size:13px;width:100%;">
-                    <option value="">Hiển thị ưỡng minh họa đầu</option>
-                    <option value="1" @selected(old('layout_id', $post->layout_id) == 1)>Bố cục 1 cột</option>
-                    <option value="2" @selected(old('layout_id', $post->layout_id) == 2)>Bố cục 2 cột</option>
-                    <option value="3" @selected(old('layout_id', $post->layout_id) == 3)>Bố cục toàn màn hình</option>
-                </select>
+            <div class="nf-image-actions">
+                <button type="button" class="nf-btn ghost" data-open-featured><i class="fa-regular fa-images"></i> Chọn ảnh</button>
+                <button type="button" class="nf-btn danger" id="remove-featured" @if(!$post->featuredImage) hidden @endif><i class="fa-regular fa-trash-can"></i> Bỏ ảnh</button>
             </div>
-
-            {{-- Nội dung bài viết --}}
-            <div style="margin-bottom:16px;">
-                <label style="font-size:13px;font-weight:500;display:block;margin-bottom:8px;">Nội dung bài viết <span style="color:red;">*</span></label>
-                <textarea id="post-content" name="content" data-upload-url="{{ route('admin.media.upload') }}">{{ old('content', $post->content) }}</textarea>
-                @error('content')<span style="color:#dc3545;font-size:12px;display:block;margin-top:4px;">{{ $message }}</span>@enderror
-            </div>
-
-            {{-- Buttons --}}
-            <div style="margin-top:24px;padding-top:24px;border-top:1px solid #e5e7eb;display:flex;gap:12px;flex-wrap:wrap;">
-                <button type="submit" name="status" value="draft" style="padding:10px 20px;background:#f97316;color:#fff;border:0;border-radius:4px;font-size:13px;font-weight:600;cursor:pointer;">
-                    <i class="fa-solid fa-save"></i> Lưu bản nháp
-                </button>
-                <button type="submit" name="status" value="published" style="padding:10px 20px;background:#0b3d91;color:#fff;border:0;border-radius:4px;font-size:13px;font-weight:600;cursor:pointer;">
-                    <i class="fa-solid fa-paper-plane"></i> Đăng bài viết
-                </button>
-                <a href="{{ route('admin.posts.index') }}" style="padding:10px 20px;background:#6b7280;color:#fff;border:0;border-radius:4px;font-size:13px;font-weight:600;text-decoration:none;display:inline-block;">
-                    <i class="fa-solid fa-times"></i> Hủy
-                </a>
-            </div>
-        </div>
-
-        {{-- Sidebar bên phải: Checkboxes --}}
-        <div style="background:#f9fafb;padding:16px;overflow-y:auto;max-height:800px;">
-            
-            {{-- Chuyên mục của bài viết --}}
-            <div style="margin-bottom:20px;">
-                <h3 style="font-size:13px;font-weight:600;margin:0 0 12px 0;color:#1f2937;">Chuyên mục của bài viết<span style="color:red;">*</span></h3>
-                <div style="display:flex;flex-direction:column;gap:8px;">
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" name="featured_on_homepage" value="1" @checked(old('featured_on_homepage', $post->featured_on_homepage))
-                            style="width:14px;height:14px;">
-                        <span>Hoạt động nổi bật</span>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" name="khai_quat_dat_duoc" value="1"
-                            style="width:14px;height:14px;">
-                        <span>Kết quả đạt được</span>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" name="su_kien_dien_hinh" value="1"
-                            style="width:14px;height:14px;">
-                        <span>Sự kiện điển hình</span>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" name="su_kien_svstartup" value="1"
-                            style="width:14px;height:14px;">
-                        <span>Sự kiện SVSTARTUP</span>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" name="tin_tuc" value="1"
-                            style="width:14px;height:14px;">
-                        <span>Tin tức</span>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" name="tin_khoi_nghiep" value="1"
-                            style="width:14px;height:14px;">
-                        <span>Tin khởi nghiệp</span>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" name="he_thong_van_ban" value="1"
-                            style="width:14px;height:14px;">
-                        <span>Hệ thống văn bản</span>
-                    </label>
-                </div>
-            </div>
-
-            {{-- Bài viết thuộc các nhóm tin --}}
-            <div style="margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid #e5e7eb;">
-                <h3 style="font-size:13px;font-weight:600;margin:0 0 12px 0;color:#1f2937;">Bài viết thuộc các nhóm tin</h3>
-                <div style="display:flex;flex-direction:column;gap:8px;">
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="radio" name="post_group" value="featured" @checked(old('post_group', $post->post_group) === 'featured')
-                            style="width:14px;height:14px;">
-                        <span>Tin tiêu điểm</span>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="radio" name="post_group" value="latest" @checked(old('post_group', $post->post_group) === 'latest')
-                            style="width:14px;height:14px;">
-                        <span>Tin mới nhất</span>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="radio" name="post_group" value="" @checked(old('post_group', $post->post_group) === '' || old('post_group', $post->post_group) === null)
-                            style="width:14px;height:14px;">
-                        <span>Không thuộc nhóm nào</span>
-                    </label>
-                </div>
-            </div>
-
-            {{-- Các keyword cho bài viết --}}
-            <div style="margin-bottom:20px;">
-                <h3 style="font-size:13px;font-weight:600;margin:0 0 8px 0;color:#1f2937;">Các keyword cho bài viết</h3>
-                <input type="text" name="keywords" value="{{ old('keywords', $post->keywords) }}"
-                    placeholder="keyword1, keyword2, keyword3..."
-                    style="width:100%;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:12px;">
-                <small style="color:#6b7280;font-size:10px;display:block;margin-top:4px;">Phân tách bằng dấu phẩy</small>
-            </div>
-
-            {{-- Các tag cho bài viết --}}
-            <div style="margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid #e5e7eb;">
-                <h3 style="font-size:13px;font-weight:600;margin:0 0 8px 0;color:#1f2937;">Các tag cho bài viết</h3>
-                <input type="text" name="tags" value="{{ old('tags', $post->tags) }}"
-                    placeholder="tag1, tag2, tag3..."
-                    style="width:100%;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:12px;">
-                <small style="color:#6b7280;font-size:10px;display:block;margin-top:4px;">Phân tách bằng dấu phẩy</small>
-            </div>
-
-            {{-- Cho phép thảo luận --}}
-            <div style="margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid #e5e7eb;">
-                <h3 style="font-size:13px;font-weight:600;margin:0 0 12px 0;color:#1f2937;">Cho phép thảo luận</h3>
-                <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                    <input type="checkbox" name="allow_comments" value="1" @checked(old('allow_comments', $post->allow_comments ?? true))
-                        style="width:14px;height:14px;">
-                    <span>Cho phép bình luận</span>
-                </label>
-            </div>
-
-            {{-- Tính năng mở rộng --}}
-            <div style="margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid #e5e7eb;">
-                <h3 style="font-size:13px;font-weight:600;margin:0 0 12px 0;color:#1f2937;">Tính năng mở rộng</h3>
-                <div style="display:flex;flex-direction:column;gap:8px;">
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" name="allow_print" value="1" @checked(old('allow_print', $post->allow_print ?? true))
-                            style="width:14px;height:14px;">
-                        <span>Cho phép in ấn</span>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" name="allow_send" value="1" @checked(old('allow_send', $post->allow_send ?? true))
-                            style="width:14px;height:14px;">
-                        <span>Cho phép gửi bài viết qua email</span>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-                        <input type="checkbox" name="keep_copyright" value="1" @checked(old('keep_copyright', $post->keep_copyright ?? true))
-                            style="width:14px;height:14px;">
-                        <span>Giữ bản quyền khi copy</span>
-                    </label>
-                </div>
-            </div>
-
-            {{-- Thời gian đăng & hết hạn --}}
-            <div style="margin-bottom:20px;">
-                <h3 style="font-size:13px;font-weight:600;margin:0 0 8px 0;color:#1f2937;">Thời gian đăng</h3>
-                <input type="datetime-local" name="published_at" value="{{ old('published_at', $post->published_at?->format('Y-m-d\TH:i')) }}"
-                    style="width:100%;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:12px;margin-bottom:12px;">
-                
-                <h3 style="font-size:13px;font-weight:600;margin:0 0 8px 0;color:#1f2937;">Thời gian hết hạn</h3>
-                <input type="datetime-local" name="expires_at" value="{{ old('expires_at', $post->expires_at?->format('Y-m-d\TH:i')) }}"
-                    style="width:100%;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:12px;">
-                <small style="color:#6b7280;font-size:10px;display:block;margin-top:4px;">Để trống nếu không có thời hạn</small>
-            </div>
-
-        </div>
-    </div>
+        </section>
+    </aside>
 </form>
 
 {{-- Media Modal --}}
@@ -263,41 +202,55 @@
         </div>
         <div class="media-tab-pane active" data-media-pane="library">
             <div id="modal-media-grid" class="modal-media-grid">
-                @foreach($media as $image)
-                <button type="button"
-                    class="modal-media-item {{ old('featured_image_id', $post->featured_image_id) == $image->id ? 'selected' : '' }}"
-                    data-media-id="{{ $image->id }}"
-                    data-media-url="{{ $image->url }}"
-                    data-media-name="{{ $image->name }}">
-                    <img src="{{ $image->url }}" alt="{{ $image->alt_text }}">
+                @forelse($images as $image)
+                <button type="button" class="modal-media-item {{ old('featured_image_id', $post->featured_image_id) == $image->id ? 'selected' : '' }}" data-media-id="{{ $image->id }}" data-media-url="{{ $image->url }}" data-media-name="{{ $image->name }}">
+                    <img src="{{ $image->url }}" alt="{{ $image->alt_text }}" loading="lazy">
                     <span>{{ $image->name }}</span>
                 </button>
-                @endforeach
+                @empty
+                <p style="grid-column:1/-1;margin:0;padding:24px;text-align:center;color:#667085">Thư viện chưa có ảnh. Chuyển sang tab "Tải ảnh mới".</p>
+                @endforelse
             </div>
         </div>
         <div class="media-tab-pane" data-media-pane="upload">
             <input id="featured-upload" type="file" accept="image/*" style="display:none;">
-            <div class="wp-upload-box"
-                style="border:2px dashed #ddd;border-radius:8px;padding:40px;text-align:center;cursor:pointer;background:#f9f9f9;"
-                onclick="document.getElementById('featured-upload').click();">
-                <i class="fa-solid fa-cloud-arrow-up" style="font-size:48px;color:#999;display:block;margin-bottom:16px;"></i>
-                <p style="margin:0;color:#666;">Kéo thả ảnh vào đây hoặc click để chọn file</p>
-                <small style="color:#999;display:block;margin-top:8px;">Hỗ trợ: JPG, PNG, GIF (tối đa 5MB)</small>
+            <div class="wp-upload-box" style="border:2px dashed #d0d5dd;border-radius:12px;padding:40px;text-align:center;cursor:pointer;background:#f9fafb;" onclick="document.getElementById('featured-upload').click();">
+                <i class="fa-solid fa-cloud-arrow-up" style="font-size:42px;color:#98a2b3;display:block;margin-bottom:14px;"></i>
+                <p style="margin:0;color:#475467;font-weight:600">Kéo thả ảnh vào đây hoặc bấm để chọn tệp</p>
+                <small style="color:#98a2b3;display:block;margin-top:8px;">JPG, PNG, GIF, WEBP</small>
             </div>
-            <div id="upload-progress" class="upload-progress" hidden
-                style="margin-top:16px;padding:12px;background:#e7f4e9;border-radius:4px;color:#236436;">
+            <div id="upload-progress" class="upload-progress" hidden style="margin-top:16px;padding:12px;background:#ecfdf3;border-radius:8px;color:#027a48;">
                 <i class="fa-solid fa-spinner fa-spin"></i> Đang tải ảnh lên...
             </div>
         </div>
         <footer>
-            <p id="selected-media-name" style="flex:1;font-size:13px;color:#666;">
-                {{ $post->featuredImage?->name ?: 'Chưa chọn ảnh' }}
-            </p>
-            <button class="btn" id="confirm-featured" type="button"
-                {{ $post->featuredImage ? '' : 'disabled' }}>Đặt làm ảnh đại diện</button>
+            <p id="selected-media-name" style="flex:1;font-size:13px;color:#667085;">{{ $post->featuredImage?->name ?: 'Chưa chọn ảnh' }}</p>
+            <button class="btn" id="confirm-featured" type="button" {{ $post->featuredImage ? '' : 'disabled' }}>Đặt làm ảnh đại diện</button>
             <button class="btn secondary" type="button" data-close-media>Hủy</button>
         </footer>
     </section>
 </div>
 
+@include('admin.news.slug-script')
+<script>
+(() => {
+    const form = document.querySelector('[data-post-form]');
+    if (!form) return;
+    // Đếm ký tự tiêu đề, tóm tắt.
+    form.querySelectorAll('[data-count]').forEach(input => {
+        const out = form.querySelector(`[data-count-for="${input.name}"]`);
+        const max = Number(input.dataset.count);
+        const update = () => { out.textContent = input.value.length + '/' + max; out.classList.toggle('warn', input.value.length > max * 0.9); };
+        input.addEventListener('input', update); update();
+    });
+    // Nút "Chọn ảnh" mở cùng hộp thoại thư viện ảnh.
+    form.querySelector('[data-open-featured]')?.addEventListener('click', () => document.querySelector('#featured-preview').click());
+    document.querySelector('#featured-preview')?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } });
+    // Hẹn giờ: đổi nhãn nút khi chọn thời điểm trong tương lai.
+    const at = form.querySelector('[data-publish-at]'), button = form.querySelector('[data-publish-button] span');
+    const label = button.textContent;
+    const update = () => { button.textContent = at.value && new Date(at.value) > new Date() ? 'Hẹn giờ đăng' : label; };
+    at.addEventListener('input', update); update();
+})();
+</script>
 @endsection

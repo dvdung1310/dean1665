@@ -26,6 +26,7 @@ class User extends Authenticatable
         'is_admin',
         'is_judge',
         'admin_otp_verified_at',
+        'work_unit',
     ];
 
     /**
@@ -78,6 +79,12 @@ class User extends Authenticatable
         }
 
         return $this->hasPermission($permission) || $this->hasPermission('competition.'.$competition->id.'.'.$permission);
+    }
+
+    /** Được xuất bản Excel nội bộ có thông tin cá nhân chi tiết của đội thi, người hướng dẫn, cán bộ nộp bài. */
+    public function canExportPersonalData(Competition $competition): bool
+    {
+        return $this->hasCompetitionPermission($competition, 'competition.export_personal');
     }
 
     public function canOpenCompetitionSection(Competition $competition, string $section): bool
@@ -134,6 +141,7 @@ class User extends Authenticatable
             'accounts.submitters.manage' => 'admin.submitters.index',
             'accounts.judges.manage' => 'admin.judge-accounts.index',
             'system.settings.manage' => 'admin.settings.edit',
+            'system.audit.view' => 'admin.system-logs.index',
         ];
         foreach ($routes as $permission => $route) {
             if ($this->hasPermission($permission)) return $route;

@@ -48,12 +48,62 @@
 @endphp
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{{ $seoDescription }}"><meta property="og:title" content="{{ $seoTitle }}"><meta property="og:description" content="{{ $seoDescription }}"><meta property="og:image" content="{{ $seoImage }}"><title>{{ $seoTitle }}</title>@vite(['resources/css/app.css','resources/js/app.js'])@stack('styles')</head><body id="top" class="@yield('body_class')">
 <header class="store-header reference-header">
-    <img class="header-pattern" src="{{ asset('images/brand/header-pattern.png') }}" alt="" aria-hidden="true">
-    <div class="header-brand-row container">
-        <a class="header-logo-position header-logo-left" href="{{ route('home') }}">@if(filled($siteSettings['header.left_logo_url']??null))<img src="{{ $siteSettings['header.left_logo_url'] }}" alt="Logo trái">@endif</a>
-        <div class="header-logo-position header-logo-right">@if(filled($siteSettings['header.right_logo_url']??null))<img src="{{ $siteSettings['header.right_logo_url'] }}" alt="Logo phải">@endif</div>
+    @php
+        $headerTexts=collect(\App\Models\Setting::HEADER_TEXTS)->map(fn($text,$side)=>$siteSettings["header.{$side}_text"]??$text);
+        // Link của logo trái/phải; link ngoài website mở ở tab mới.
+        $headerLink=function(string $side)use($siteSettings){
+            $link=trim((string)($siteSettings["header.{$side}_url"]??''));
+            if($link==='')return '';
+            $external=!str_starts_with($link,'/')&&parse_url($link,PHP_URL_HOST)!==request()->getHost();
+            return 'href="'.e(str_starts_with($link,'/')?url($link):$link).'"'.($external?' target="_blank" rel="noopener"':'');
+        };
+        $rightLink=$headerLink('right');
+    @endphp
+    <div class="header-brand-row header-partners">
+        <a class="header-partner" {!! $headerLink('left') ?: 'href="'.e(route('home')).'"' !!}>
+            @if(filled($siteSettings['header.brand_logo_url']??null))
+            <img class="header-partner__logo is-left" src="{{ $siteSettings['header.brand_logo_url'] }}" alt="Trang chủ">
+            @else
+            <img class="header-partner__emblem" src="{{ asset('images/brand/quoc-huy.png') }}" alt="">
+            <span class="header-partner__ministry"><b>Bộ Giáo dục và Đào tạo</b><small lang="en">Ministry of Education and Training</small></span>
+            @endif
+            @if(filled($headerTexts['left']))<span class="header-partner__note">{{ $headerTexts['left'] }}</span>@endif
+        </a>
+        <{{ $rightLink?'a':'div' }} class="header-partner" {!! $rightLink !!}>
+            @if(filled($siteSettings['header.right_logo_url']??null))<img class="header-partner__logo" src="{{ $siteSettings['header.right_logo_url'] }}" alt="Logo đơn vị đồng hành">@endif
+            @if(filled($headerTexts['right']))<span class="header-partner__note has-divider">{{ $headerTexts['right'] }}</span>@endif
+        </{{ $rightLink?'a':'div' }}>
     </div>
     <style>
+        .reference-header{background:#fbfdfb}
+        .header-brand-row.header-partners{box-sizing:border-box;width:100%;max-width:1500px;height:66px;margin:0 auto;padding:0 40px;gap:24px}
+        .reference-header::before{content:"";position:absolute;z-index:0;top:66px;left:0;right:0;height:1px;background:#cfdedb}
+        .header-partner{display:flex;align-items:center;gap:14px;min-width:0;color:#1d3b36;text-decoration:none}
+        .header-partner__emblem{flex:none;width:auto;height:46px;margin-right:-6px}
+        .header-partner__ministry{display:flex;flex-direction:column;gap:3px;line-height:1.1;white-space:nowrap}
+        .header-partner__ministry b{color:#0b6db7;font-size:15px;font-weight:800;text-transform:uppercase}
+        .header-partner__ministry small{color:#2b2b2b;font-size:9.5px;font-weight:500;text-transform:uppercase}
+        .header-partner__logo{flex:none;width:auto;max-width:150px;height:40px;object-fit:contain}
+        .header-partner__logo.is-left{max-width:330px;height:46px}
+        .header-partner__note{min-width:0;overflow:hidden;font-size:17px;font-weight:600;line-height:32px;text-overflow:ellipsis;white-space:nowrap}
+        .header-partner__note.has-divider{margin-left:8px;padding-left:22px;border-left:1px solid #a9b8b5!important;line-height:32px}
+        @media(max-width:1150px){.header-brand-row.header-partners{padding:0 20px;gap:16px}.header-partner{gap:10px}.header-partner__note{font-size:13px}.header-partner__note.has-divider{margin-left:2px;padding-left:12px}}
+        @media(max-width:900px){.header-brand-row.header-partners{height:88px;padding:0 14px;gap:12px}.reference-header::before{top:88px}.header-partner__note{display:none}}
+        @media(max-width:420px){.header-partner{gap:10px}.header-partner__emblem{height:38px}.header-partner__ministry b{font-size:12px}.header-partner__ministry small{font-size:7.5px}.header-partner__logo{height:34px;max-width:110px}.header-partner__logo.is-left{height:38px;max-width:200px}}
+        /* Không để phần đầu trang cắt mất menu mở ra (bảng tin trên máy tính, menu trên di động). */
+        .store-header.reference-header{overflow:visible!important}
+        /* Thanh menu cao bằng các ô bên trong để nền màu không tràn xuống dưới. */
+        .reference-header nav.store-nav.header-menu{height:auto!important}
+        @media(min-width:901px){
+            nav.store-nav > .container{position:relative}
+            nav.store-nav .nav-links,nav.store-nav .nav-links > .news-menu-item{position:static!important}
+            nav.store-nav .nav-links > .news-menu-item > .nav-megamenu{left:0!important;right:0!important;margin:0 auto!important}
+        }
+        /* Menu di động mở ngay dưới thanh đầu trang. */
+        @media(max-width:900px){
+            nav.store-nav .nav-links{top:100%!important;left:0!important;right:0!important;width:auto!important}
+            nav.store-nav .nav-links.open{max-height:calc(100vh - 136px)!important;max-height:calc(100dvh - 136px)!important;overflow-y:auto!important}
+        }
         /* Force overflow visible on parent containers */
         nav.store-nav,
         nav.store-nav > .container,

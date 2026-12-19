@@ -10,7 +10,7 @@ use RuntimeException;
 
 class CompetitionTableManager
 {
-    public const TABLES = ['documents','scores','project_judge','judge_round','judges','rounds','members','projects'];
+    public const TABLES = ['documents','scores','final_judge','project_judge','judge_round','judges','rounds','members','projects'];
     public const DEFAULT_ROUNDS = ['Vòng cơ sở','Vòng bán kết','Vòng chung kết'];
 
     public function provision(Competition $competition): void
@@ -55,6 +55,7 @@ class CompetitionTableManager
                 $table->timestamps();
                 $table->primary(['project_id','judge_id']);
             });
+            $this->createFinalJudgeTable($prefix);
             Schema::create($prefix.'scores', function (Blueprint $table) use ($prefix) {
                 $table->id(); $table->foreignId('project_id')->constrained($prefix.'projects')->cascadeOnDelete();
                 $table->foreignId('round_id')->constrained($prefix.'rounds')->cascadeOnDelete();
@@ -76,6 +77,23 @@ class CompetitionTableManager
         }
 
         $competition->forceFill(['table_prefix'=>$prefix,'tables_provisioned_at'=>now()])->save();
+    }
+
+    /** Bảng phân công Ban giám khảo chấm Vòng chung kết (tách riêng với phân công chấm bán kết). */
+    public function ensureFinalJudgeTable(Competition $competition): void
+    {
+        $prefix = $competition->table_prefix ?: $this->prefix($competition->id);
+        if (Schema::hasTable($prefix.'projects') && !Schema::hasTable($prefix.'final_judge')) $this->createFinalJudgeTable($prefix);
+    }
+
+    private function createFinalJudgeTable(string $prefix): void
+    {
+        Schema::create($prefix.'final_judge', function (Blueprint $table) use ($prefix) {
+            $table->foreignId('project_id')->constrained($prefix.'projects')->cascadeOnDelete();
+            $table->foreignId('judge_id')->constrained($prefix.'judges')->cascadeOnDelete();
+            $table->timestamps();
+            $table->primary(['project_id','judge_id']);
+        });
     }
 
     public function drop(Competition $competition): void
