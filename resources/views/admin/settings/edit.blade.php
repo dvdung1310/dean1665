@@ -24,7 +24,7 @@
         @endforeach
     </div></section>
     <section class="panel"><h2>Tài khoản cán bộ nộp bài</h2><div class="settings-grid">
-        @foreach(['register'=>['Mở đăng ký tài khoản Cán bộ nộp bài','Hiện nút và trang đăng ký tài khoản cán bộ nộp bài.',\App\Support\OfficerPortal::registerEnabled()],'login'=>['Mở đăng nhập tài khoản Cán bộ nộp bài','Hiện nút và trang đăng nhập. Khi tắt, khách chỉ thấy nút đăng ký.',\App\Support\OfficerPortal::loginEnabled()]] as $officerKey=>[$officerLabel,$officerHelp,$officerOn])
+        @foreach(['register'=>['Mở đăng ký tài khoản Cán bộ nộp bài','Hiện nút và trang đăng ký tài khoản cán bộ nộp bài.',\App\Support\OfficerPortal::registerEnabled()],'login'=>['Mở đăng nhập tài khoản Cán bộ nộp bài','Hiện nút, trang đăng nhập và quên mật khẩu. Khi tắt, cán bộ chưa đăng nhập sẽ không vào được tài khoản.',\App\Support\OfficerPortal::loginEnabled()]] as $officerKey=>[$officerLabel,$officerHelp,$officerOn])
         <label class="setting-field span-2" style="flex-direction:row;align-items:flex-start;gap:10px"><input type="hidden" name="officer[{{ $officerKey }}_enabled]" value="0"><input type="checkbox" name="officer[{{ $officerKey }}_enabled]" value="1" style="width:auto;margin-top:3px" @checked(old("officer.{$officerKey}_enabled",$officerOn?'1':'0')==='1')><span>{{ $officerLabel }}<small style="display:block;margin-top:4px;color:#666;font-size:12px;font-weight:400">{{ $officerHelp }}</small></span></label>
         @endforeach
     </div></section>

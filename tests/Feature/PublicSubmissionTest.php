@@ -49,26 +49,122 @@ class PublicSubmissionTest extends TestCase
   \Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request['store'] === false
    && str_contains($request['instructions'], 'Cuộc thi mở'));
  }
- public function test_officer_login_is_hidden_by_default_and_can_be_toggled():void{
-  $c=Competition::create(['name'=>'Cuộc thi mở','slug'=>'cuoc-thi-mo','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addDay(),'is_active'=>true]);
-  $this->get(route('submissions.create',$c))->assertOk()->assertSee('Đăng ký tài khoản Cán bộ nộp bài')->assertSee(route('portal.register',['cuoc-thi'=>$c->slug]))->assertDontSee(route('portal.login'));
-  $this->get(route('portal.login'))->assertRedirect(route('portal.register'));
-  $this->get(route('account'))->assertRedirect(route('portal.register'));
-  \App\Models\Setting::put('officer',\App\Support\OfficerPortal::LOGIN_KEY,true);
+ public function test_officer_must_log_in_and_send_letter_before_submitting():void{
+  Storage::fake('local');
+  $c=Competition::create(['name'=>'Cuộc thi mở','slug'=>'cuoc-thi-mo','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addDay(),'is_active'=>true]);app(CompetitionTableManager::class)->provision($c);$this->restoreTransactionAfterProvisioning();
+  $create=route('submissions.create',$c);
+  // Tắt tự đăng ký: chỉ có đăng nhập, link đăng ký chuyển về trang đăng nhập.
   \App\Models\Setting::put('officer',\App\Support\OfficerPortal::REGISTER_KEY,false);
-  $this->get(route('submissions.create',$c))->assertOk()->assertSee(route('portal.login'))->assertDontSee(route('portal.register',['cuoc-thi'=>$c->slug]));
-  $this->get(route('portal.register'))->assertRedirect(route('portal.login'));
-  \App\Models\Setting::put('officer',\App\Support\OfficerPortal::LOGIN_KEY,false);
-  $this->get(route('submissions.create',$c))->assertOk()->assertSee('tạm thời chưa mở đăng ký và đăng nhập');
+  $this->get($create)->assertOk()->assertSee(route('portal.login'))->assertDontSee('dang-ky')->assertDontSee('name="project_title"',false);
+  $this->get('/tai-khoan-du-thi/dang-ky')->assertRedirect('/tai-khoan-du-thi/dang-nhap');
+  $this->post('/tai-khoan-du-thi/dang-ky',['email'=>'x@example.com'])->assertRedirect('/tai-khoan-du-thi/dang-nhap');
+  $this->get(route('account'))->assertRedirect(route('portal.login'));
+  $this->get(route('portal.letter'))->assertRedirect(route('portal.login'));
+  $this->get(route('portal.login'))->assertOk()->assertDontSee('dang-ky');
+  $this->get($create)->assertOk();
+  $this->post(route('submissions.store',$c),['status'=>'submitted'])->assertRedirect($create);
+  $account=Submitter::create(['name'=>'Cán bộ A','email'=>'a@example.com','phone'=>'0912345678','password'=>'secret123']);
+  $this->post(route('portal.login'),['email'=>'a@example.com','password'=>'sai-mat-khau'])->assertSessionHasErrors('email');
+  // Chưa có công văn: chỉ nộp được công văn, kể cả nháp cũng chưa lưu được.
+  $this->post(route('portal.login'),['email'=>'a@example.com','password'=>'secret123'])->assertRedirect(route('portal.letter'));
+  $this->get(route('portal.projects'))->assertOk()->assertSee(route('portal.letter'));
+  $this->get($create)->assertRedirect(route('portal.letter'));
+  $this->post(route('submissions.store',$c),['status'=>'draft','project_title'=>'Nháp'])->assertRedirect(route('portal.letter'));
+  $this->assertDatabaseCount($c->table_prefix.'projects',0);
+  $this->get(route('portal.letter'))->assertOk()->assertSee('name="registration_letter"',false);
+  $this->put(route('portal.letter.store'))->assertSessionHasErrors('registration_letter');
+  $this->put(route('portal.letter.store'),['registration_letter'=>UploadedFile::fake()->create('cv.docx',5)])->assertSessionHasErrors('registration_letter');
+  $this->assertNull($account->fresh()->registration_letter_path);
+  // Nộp xong quay lại đúng cuộc thi đang chọn và nộp bài được.
+  $this->put(route('portal.letter.store'),['registration_letter'=>UploadedFile::fake()->createWithContent('cv.pdf',"%PDF-1.4\n%%EOF")])->assertRedirect($create)->assertSessionHasNoErrors();
+  Storage::disk('local')->assertExists($account->fresh()->registration_letter_path);
+  $this->get($create)->assertOk()->assertSee('name="project_title"',false)->assertSee('Sửa thông tin cán bộ')->assertSee('cv.pdf');
+  $this->get(route('portal.letter'))->assertRedirect(route('portal.profile'));
+  $this->post(route('portal.logout'))->assertRedirect(route('portal.login'));
+  $this->post(route('portal.login'),['email'=>'a@example.com','password'=>'secret123'])->assertRedirect(route('portal.projects'));
  }
- public function test_guest_must_log_in_or_register_before_submitting():void{
-  \App\Models\Setting::put('officer',\App\Support\OfficerPortal::LOGIN_KEY,true);
+ public function test_officer_registration_and_login_can_be_toggled_by_admin():void{
   $c=Competition::create(['name'=>'Cuộc thi mở','slug'=>'cuoc-thi-mo','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addDay(),'is_active'=>true]);
-  $this->get(route('submissions.create',$c))->assertOk()->assertSee(route('portal.login'))->assertSee(route('portal.register',['cuoc-thi'=>$c->slug]))->assertDontSee('name="project_title"',false);
-  $this->post(route('submissions.store',$c),['status'=>'submitted'])->assertRedirect(route('submissions.create',$c));
-  Submitter::create(['name'=>'Cán bộ A','email'=>'a@example.com','phone'=>'0912345678','password'=>'secret123']);
-  $this->post(route('portal.login'),['email'=>'a@example.com','password'=>'secret123'])->assertRedirect(route('submissions.create',$c));
-  $this->get(route('submissions.create',$c))->assertOk()->assertSee('name="project_title"',false)->assertSee('Sửa thông tin cán bộ');
+  $create=route('submissions.create',$c);$register=route('portal.register',['cuoc-thi'=>$c->slug]);
+  $admin=\App\Models\User::factory()->create(['is_admin'=>true]);
+  $toggle=function(string $registerOn,string $loginOn)use($admin){
+   $this->actingAs($admin)->put(route('admin.settings.update'),['site_name'=>'Dean1665','menu_items'=>[['id'=>'home','label'=>'Trang chủ','url'=>'/','parent_id'=>'','enabled'=>'1']],'officer'=>['register_enabled'=>$registerOn,'login_enabled'=>$loginOn]])->assertSessionHasNoErrors();
+   auth('web')->logout();
+  };
+  // Mặc định mở cả hai.
+  $this->get($create)->assertOk()->assertSee(route('portal.login'))->assertSee($register);
+  $this->get(route('portal.login'))->assertOk()->assertSee(route('portal.register'))->assertSee(route('portal.password.request'));
+  $this->get(route('portal.password.request'))->assertOk();
+  $this->actingAs($admin)->get(route('admin.settings.edit'))->assertOk()->assertSee('name="officer[register_enabled]"',false)->assertSee('name="officer[login_enabled]"',false);
+  // Tắt đăng nhập: quên mật khẩu cũng đóng.
+  $toggle('1','0');
+  $this->get($create)->assertOk()->assertSee($register)->assertDontSee(route('portal.login'));
+  foreach(['portal.login','portal.password.request','portal.password.reset','account'] as $name)$this->get(route($name))->assertRedirect(route('portal.register'));
+  foreach(['portal.login','portal.password.request','portal.password.reset'] as $name)$this->post(route($name),['email'=>'a@example.com'])->assertRedirect(route('portal.register'));
+  // Tắt đăng ký.
+  $toggle('0','1');
+  $this->get($create)->assertOk()->assertSee(route('portal.login'))->assertDontSee($register);
+  $this->get(route('portal.register'))->assertRedirect(route('portal.login'));
+  $this->post(route('portal.register'),['email'=>'a@example.com'])->assertRedirect(route('portal.login'));
+  // Tắt cả hai.
+  $toggle('0','0');
+  $this->get($create)->assertOk()->assertSee('tạm thời chưa mở đăng ký và đăng nhập');
+  $this->get(route('portal.login'))->assertRedirect(url('/'));
+  $this->assertSame(0,Submitter::count());
+ }
+ public function test_officer_registers_with_letter_and_returns_to_the_submission_form():void{
+  $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+  Storage::fake('local');
+  $c=Competition::create(['name'=>'Cuộc thi mở','slug'=>'cuoc-thi-mo','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addDay(),'is_active'=>true]);app(CompetitionTableManager::class)->provision($c);$this->restoreTransactionAfterProvisioning();
+  $thpt=$c->audiences()->create(['name'=>'Học sinh THPT']);$uni=$c->audiences()->create(['name'=>'Sinh viên GDĐH']);$province=$c->institutions()->create(['name'=>'Sở GDĐT Tỉnh A','quota_group'=>'school']);
+  Submitter::create(['name'=>'Đã có','email'=>'taken@example.com','phone'=>'0900000000','password'=>'secret123']);
+  $this->get(route('submissions.create',$c))->assertOk();
+  $this->get(route('portal.register',['cuoc-thi'=>$c->slug]))->assertOk()->assertSee('name="officer_audience_ids[]"',false)->assertSee('name="registration_letter"',false)->assertSee(route('portal.login'));
+  $register=fn(array $over=[])=>$this->post(route('portal.register'),array_replace(['name'=>'Lê Văn C','position'=>'Giáo viên','phone'=>'0911111111','email'=>'C@example.com','password'=>'secret123','password_confirmation'=>'secret123','competition'=>$c->slug,'officer_audience_ids'=>[$thpt->id],'institution_id'=>$province->id,'registration_letter'=>UploadedFile::fake()->createWithContent('cv-can-bo.pdf',"%PDF-1.4\n%%EOF")],$over));
+  $register(['email'=>'taken@example.com'])->assertSessionHasErrors('email');
+  $register(['officer_audience_ids'=>[$thpt->id,$uni->id]])->assertSessionHasErrors('officer_audience_ids');
+  $register(['password_confirmation'=>'khac123'])->assertSessionHasErrors('password');
+  $register(['registration_letter'=>null])->assertSessionHasErrors('registration_letter');
+  $this->assertSame(1,Submitter::count());
+  $register()->assertRedirect(route('submissions.create',$c))->assertSessionHasNoErrors();
+  $this->assertAuthenticated('submitter');
+  $account=Submitter::where('email','c@example.com')->sole();
+  $this->assertSame([['Học sinh THPT'],'Sở GDĐT Tỉnh A','cv-can-bo.pdf'],[$account->audiences,$account->unit,$account->registration_letter_name]);
+  // Đã có công văn từ lúc đăng ký nên vào thẳng form nộp bài.
+  $this->get(route('submissions.create',$c))->assertOk()->assertSee('name="project_title"',false)->assertSee('cv-can-bo.pdf');
+ }
+ public function test_officer_resets_a_forgotten_password_with_an_emailed_code():void{
+  $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+  \Illuminate\Support\Facades\Mail::fake();
+  $sent=fn()=>\Illuminate\Support\Facades\Mail::sent(\App\Mail\PasswordResetCode::class);
+  $account=Submitter::create(['name'=>'Cán bộ A','email'=>'a@example.com','phone'=>'0912345678','password'=>'secret123']);
+  $request=route('portal.password.request');$reset=route('portal.password.reset');
+  $new=['password'=>'matkhaumoi','password_confirmation'=>'matkhaumoi'];
+  $this->get($reset)->assertRedirect($request);
+  // Email lạ: phản hồi giống hệt, không gửi thư.
+  $this->post($request,['email'=>'la@example.com'])->assertRedirect($reset);
+  $this->assertCount(0,$sent());
+  $this->post($request,['email'=>'a@example.com'])->assertRedirect($reset);
+  $mail=$sent()->sole();$this->assertTrue($mail->hasTo('a@example.com'));
+  $this->get($reset)->assertOk()->assertSee('name="code"',false);
+  $wrong=$mail->code==='111111'?'222222':'111111';
+  $this->post($reset,$new+['code'=>$wrong])->assertSessionHasErrors('code');
+  $this->post($reset,['password'=>'abc','password_confirmation'=>'abc','code'=>$mail->code])->assertSessionHasErrors('password');
+  $this->post($reset,$new+['code'=>$mail->code])->assertRedirect(route('portal.login'))->assertSessionHasNoErrors();
+  $this->get(route('portal.login'))->assertSee('Đã đổi mật khẩu');
+  // Mã chỉ dùng một lần; mật khẩu cũ hết hiệu lực.
+  $this->post($reset,$new+['code'=>$mail->code])->assertRedirect($request);
+  $this->post(route('portal.login'),['email'=>'a@example.com','password'=>'secret123'])->assertSessionHasErrors('email');
+  $this->post(route('portal.login'),['email'=>'a@example.com','password'=>'matkhaumoi'])->assertRedirect(route('portal.letter'));
+  auth('submitter')->logout();
+  // Quá 5 lần sai hoặc quá 5 phút thì phải xin mã mới.
+  $this->post($request,['email'=>'a@example.com']);$code=$sent()->last()->code;$wrong=$code==='111111'?'222222':'111111';
+  foreach(range(1,5) as $i)$this->post($reset,$new+['code'=>$wrong])->assertSessionHasErrors('code');
+  $this->post($reset,$new+['code'=>$code])->assertRedirect($request);
+  $this->post($request,['email'=>'a@example.com']);$code=$sent()->last()->code;
+  $this->travel(6)->minutes();
+  $this->post($reset,$new+['code'=>$code])->assertRedirect($request);
+  $this->assertTrue(\Illuminate\Support\Facades\Hash::check('matkhaumoi',$account->fresh()->password));
  }
  public function test_representative_can_submit_and_login_to_view_project():void{
   Storage::fake('public');Storage::fake('local');$c=Competition::create(['name'=>'Cuộc thi 2027','slug'=>'cuoc-thi-2027','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addDay(),'is_active'=>true]);app(CompetitionTableManager::class)->provision($c);$this->restoreTransactionAfterProvisioning();$cat=$c->categories()->create(['name'=>'Công nghệ']);$aud=$c->audiences()->create(['name'=>'Sinh viên']);$province=$c->institutions()->create(['name'=>'Sở Tỉnh A','quota_group'=>'school']);
@@ -77,15 +173,15 @@ class PublicSubmissionTest extends TestCase
   $team=$this->uploadToken('team_image',UploadedFile::fake()->image('team.jpg'));$document=$this->uploadToken('evidence',$pdf('hoso.pdf'));
   $explanation=$this->uploadToken('explanation',$pdf('thuyet-minh.pdf'));
   $video=$this->uploadToken('video',UploadedFile::fake()->createWithContent('video.mp4',hex2bin('000000186674797069736f6d0000000069736f6d6d703431')));
-  $submission = ['status'=>'submitted','officer_name'=>'Nguyễn Văn A','officer_position'=>'Giảng viên','officer_unit'=>'Trường A','officer_phone'=>'0912345678','officer_email'=>'a@example.com','leader_name'=>'Trần B','leader_school'=>'Trường A','leader_phone'=>'0987654321','leader_email'=>'b@example.com','leader_class'=>'12A','leader_birth_date'=>'2008-05-01','leader_task'=>'Điều phối nhóm','team_image_token'=>$team,'project_title'=>'Dự án xanh','category_id'=>$cat->id,'audience_id'=>$aud->id,'province_id'=>$province->id,'idea'=>'Một ý tưởng sáng tạo','description'=>'Mô tả đầy đủ dự án','evidence_tokens'=>[$document],'explanation_token'=>$explanation,'video_token'=>$video,'explanation_content_pages'=>12,'explanation_pages_confirmed'=>'1'];
+  $submission = ['status'=>'submitted','officer_name'=>'Nguyễn Văn A','officer_position'=>'Giảng viên','officer_unit'=>'Trường A','officer_phone'=>'0912345678','officer_email'=>'a@example.com','leader_name'=>'Trần B','leader_school'=>'Trường A','leader_phone'=>'0987654321','leader_email'=>'b@example.com','leader_class'=>'12A','leader_birth_date'=>'2008-05-01','team_image_token'=>$team,'project_title'=>'Dự án xanh','category_id'=>$cat->id,'audience_id'=>$aud->id,'province_id'=>$province->id,'idea'=>'Một ý tưởng sáng tạo','description'=>'Mô tả đầy đủ dự án','evidence_tokens'=>[$document],'explanation_token'=>$explanation,'video_token'=>$video,'explanation_content_pages'=>12,'explanation_pages_confirmed'=>'1'];
   $url = route('submissions.store', $c);
   $mentor = ['name' => 'Nguyễn Minh An', 'unit' => 'Trường A', 'role' => 'Hướng dẫn chuyên môn'];
-  // Nộp chính thức phải có ít nhất một người hướng dẫn.
-  $this->post($url, $submission)->assertSessionHasErrors(['mentors', 'mentors.0.name', 'mentors.0.unit', 'mentors.0.role']);
-  $this->post($url, $submission + ['mentors' => [$mentor]])->assertSessionHasErrors('registration_letter');
+  $this->post($url, $submission + ['mentors' => [$mentor]])->assertRedirect(route('portal.letter'))->assertSessionHasErrors('registration_letter');
   $this->assertDatabaseCount($c->table_prefix.'projects', 0);
   Storage::disk('local')->put('submitters/letter.pdf', "%PDF-1.4\n%%EOF");
   $officer->update(['registration_letter_path'=>'submitters/letter.pdf','registration_letter_name'=>'cong-van-ban-dau.pdf','registration_letter_mime'=>'application/pdf','registration_letter_size'=>15]);
+  // Nộp chính thức phải có ít nhất một người hướng dẫn.
+  $this->post($url, $submission)->assertSessionHasErrors(['mentors', 'mentors.0.name', 'mentors.0.unit', 'mentors.0.role']);
   $response = $this->post($url, $submission + [
    'mentors' => [$mentor, ['name' => '', 'unit' => '', 'role' => '']],
   ]);
@@ -122,12 +218,12 @@ class PublicSubmissionTest extends TestCase
   $newTeam = $this->uploadToken('team_image', UploadedFile::fake()->image('doi-thi-moi.png'));
   $newLetter = $this->uploadToken('registration_letter', UploadedFile::fake()->createWithContent('cong-van-trang-sua.pdf', "%PDF-1.4\n%%EOF"));
   $secondMentor = ['name' => 'Trần Bình Minh', 'unit' => 'Trường B', 'role' => 'Hướng dẫn kỹ thuật'];
-  $minorMember = ['name' => 'Em nhỏ', 'birth_date' => now()->subYears(15)->format('Y-m-d'), 'class' => 'Lớp 9', 'team_role' => 'Thiết kế', 'task' => 'Vẽ mô hình'];
+  $minorMember = ['name' => 'Em nhỏ', 'birth_date' => now()->subYears(15)->format('Y-m-d'), 'class' => 'Lớp 9', 'team_role' => 'Thiết kế'];
   $this->put($saveUrl, $changes + ['mentors' => [$mentor], 'edit_members' => '1', 'members' => [$minorMember]])->assertSessionHasErrors('minor_confirmation');
   $this->put($saveUrl, $changes + [
    'officer' => array_replace($original['officer'], ['position' => 'Điều phối viên']),
    'leader' => array_replace($original['leader'], ['name' => 'Trần Bình']),
-   'edit_members' => '1', 'members' => [['name' => 'Nguyễn C', 'birth_date' => '2008-09-02', 'class' => 'Lớp 12A', 'team_role' => 'Lập trình', 'task' => 'Viết phần mềm điều khiển']],
+   'edit_members' => '1', 'members' => [['name' => 'Nguyễn C', 'birth_date' => '2008-09-02', 'class' => 'Lớp 12A', 'team_role' => 'Lập trình']],
    'mentors' => [$mentor, $secondMentor],
    'remove_documents' => [$oldDocument->id], 'evidence_tokens' => [$newDocument],
    'remove_team_image' => '1', 'team_image_token' => $newTeam, 'registration_letter_token' => $newLetter,
@@ -238,7 +334,7 @@ class PublicSubmissionTest extends TestCase
   $submit = fn ($audience, $institution) => $officer->update(['audiences' => [$audience->name], 'unit' => $institution->name, 'unit_province' => null]) ? $this->post($url, [
    'status' => 'submitted',
    'leader_name' => 'Trần B', 'leader_school' => 'Trường A', 'leader_phone' => '0987654321',
-   'leader_email' => 'leader@example.com', 'leader_class' => '12A', 'leader_birth_date' => '2008-05-01', 'leader_task' => 'Điều phối nhóm',
+   'leader_email' => 'leader@example.com', 'leader_class' => '12A', 'leader_birth_date' => '2008-05-01',
    'project_title' => 'Dự án mới', 'idea' => 'Ý tưởng', 'description' => 'Mô tả',
    'category_id' => $category->id, 'audience_id' => $audience->id, 'institution_id' => $institution->id,
    'team_image_token' => (string) Str::uuid(), 'registration_letter_token' => (string) Str::uuid(),
@@ -258,25 +354,29 @@ class PublicSubmissionTest extends TestCase
   $this->assertSame(18, $projects->count());
  }
 
- public function test_officer_registers_then_submits_with_account_unit_audiences_and_letter():void{
+ public function test_admin_creates_account_then_officer_sends_letter_and_submits():void{
   $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
   Storage::fake('public');Storage::fake('local');
   $c=Competition::create(['name'=>'Cuộc thi 2028','slug'=>'cuoc-thi-2028','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addDay(),'is_active'=>true]);app(CompetitionTableManager::class)->provision($c);$this->restoreTransactionAfterProvisioning();
   $cat=$c->categories()->create(['name'=>'Công nghệ']);$aud=$c->audiences()->create(['name'=>'Học sinh THPT']);$thcs=$c->audiences()->create(['name'=>'Học sinh THCS']);$uni=$c->audiences()->create(['name'=>'Sinh viên GDĐH']);$province=$c->institutions()->create(['name'=>'Sở GDĐT Tỉnh A','quota_group'=>'school']);
   $pdf=fn($name)=>UploadedFile::fake()->createWithContent($name,"%PDF-1.4\n%%EOF");
   Submitter::create(['name'=>'Đã có','email'=>'taken@example.com','phone'=>'0900000000','password'=>'secret123']);
-  $this->get(route('submissions.create',$c))->assertOk();
-  $this->get(route('portal.register',['cuoc-thi'=>$c->slug]))->assertOk()->assertSee('name="officer_audience_ids[]"',false)->assertSee('name="registration_letter"',false);
-  $register=fn(array $over=[])=>$this->post(route('portal.register'),array_replace(['name'=>'Lê Văn C','position'=>'Giáo viên','phone'=>'0911111111','email'=>'c@example.com','password'=>'secret123','password_confirmation'=>'secret123','competition'=>$c->slug,'officer_audience_ids'=>[$aud->id,$thcs->id],'institution_id'=>$province->id,'registration_letter'=>$pdf('cv-can-bo.pdf')],$over));
-  $register(['email'=>'taken@example.com'])->assertSessionHasErrors('email');
-  $register(['officer_audience_ids'=>[$aud->id,$uni->id]])->assertSessionHasErrors('officer_audience_ids');
-  $register(['password_confirmation'=>'khac123'])->assertSessionHasErrors('password');
-  $register()->assertRedirect(route('submissions.create',$c))->assertSessionHasNoErrors();
+  $admin=\App\Models\User::factory()->create(['is_admin'=>true]);
+  $this->actingAs($admin)->get(route('admin.submitters.create'))->assertOk()->assertSee('name="officer_audience_ids[]"',false)->assertDontSee('name="registration_letter"',false);
+  $create=fn(array $over=[])=>$this->actingAs($admin)->post(route('admin.submitters.store'),array_replace(['name'=>'Lê Văn C','position'=>'Giáo viên','phone'=>'0911111111','email'=>'c@example.com','password'=>'secret123','password_confirmation'=>'secret123','officer_audience_ids'=>[$aud->id,$thcs->id],'institution_id'=>$province->id],$over));
+  $create(['email'=>'taken@example.com'])->assertSessionHasErrors('email');
+  $create(['officer_audience_ids'=>[$aud->id,$uni->id]])->assertSessionHasErrors('officer_audience_ids');
+  $create(['officer_audience_ids'=>[]])->assertSessionHasErrors('officer_audience_ids');
+  $create(['password_confirmation'=>'khac123'])->assertSessionHasErrors('password');
+  $create()->assertRedirect(route('admin.submitters.index'))->assertSessionHasNoErrors();
+  $this->assertGuest('submitter');
+  $this->post(route('portal.login'),['email'=>'c@example.com','password'=>'secret123'])->assertRedirect(route('portal.letter'));
   $this->assertAuthenticated('submitter');
+  $this->put(route('portal.letter.store'),['registration_letter'=>$pdf('cv-can-bo.pdf')])->assertSessionHasNoErrors();
   $account=Submitter::where('email','c@example.com')->first();
   $this->assertSame([['Học sinh THPT','Học sinh THCS'],'Sở GDĐT Tỉnh A','cv-can-bo.pdf'],[$account->audiences,$account->unit,$account->registration_letter_name]);
   $this->get(route('submissions.create',$c))->assertOk()->assertSee('cv-can-bo.pdf')->assertSee('Sở GDĐT Tỉnh A')->assertSee('name="audience_id"',false)->assertDontSee('name="officer_audience_ids[]"',false);
-  $base=fn()=>['status'=>'submitted','leader_name'=>'Trần B','leader_school'=>'THPT A','leader_class'=>'12A','leader_birth_date'=>'2008-05-01','leader_task'=>'Điều phối','team_image_token'=>$this->uploadToken('team_image',UploadedFile::fake()->image('team.jpg')),'project_title'=>'Dự án 2','category_id'=>$cat->id,'idea'=>'Ý tưởng','description'=>'Mô tả','explanation_token'=>$this->uploadToken('explanation',$pdf('tm.pdf')),'video_token'=>$this->uploadToken('video',UploadedFile::fake()->createWithContent('v.mp4',hex2bin('000000186674797069736f6d0000000069736f6d6d703431'))),'explanation_content_pages'=>5,'mentors'=>[['name'=>'Nguyễn Minh An','unit'=>'THPT A','role'=>'Hướng dẫn chuyên môn']],'members'=>[['name'=>'Nguyễn C','birth_date'=>'2008-09-02','class'=>'12A','team_role'=>'Lập trình','task'=>'Viết mã']]];
+  $base=fn()=>['status'=>'submitted','leader_name'=>'Trần B','leader_school'=>'THPT A','leader_class'=>'12A','leader_birth_date'=>'2008-05-01','team_image_token'=>$this->uploadToken('team_image',UploadedFile::fake()->image('team.jpg')),'project_title'=>'Dự án 2','category_id'=>$cat->id,'idea'=>'Ý tưởng','description'=>'Mô tả','explanation_token'=>$this->uploadToken('explanation',$pdf('tm.pdf')),'video_token'=>$this->uploadToken('video',UploadedFile::fake()->createWithContent('v.mp4',hex2bin('000000186674797069736f6d0000000069736f6d6d703431'))),'explanation_content_pages'=>5,'mentors'=>[['name'=>'Nguyễn Minh An','unit'=>'THPT A','role'=>'Hướng dẫn chuyên môn']],'members'=>[['name'=>'Nguyễn C','birth_date'=>'2008-09-02','class'=>'12A','team_role'=>'Lập trình']]];
   $this->post(route('submissions.store',$c),$base())->assertSessionHasErrors('audience_id');
   $this->post(route('submissions.store',$c),$base()+['audience_id'=>$uni->id])->assertSessionHasErrors('audience_id');
   $this->post(route('submissions.store',$c),$base()+['audience_id'=>$thcs->id])->assertRedirect(route('portal.projects'))->assertSessionHasNoErrors();
@@ -319,35 +419,36 @@ class PublicSubmissionTest extends TestCase
   $c=Competition::create(['name'=>'Cuộc thi 2030','slug'=>'cuoc-thi-2030','submission_starts_at'=>now()->subDay(),'submission_ends_at'=>now()->addDay(),'is_active'=>true]);app(CompetitionTableManager::class)->provision($c);$this->restoreTransactionAfterProvisioning();
   $thpt=$c->audiences()->create(['name'=>'Học sinh THPT']);$uni=$c->audiences()->create(['name'=>'Sinh viên GDĐH']);$voc=$c->audiences()->create(['name'=>'Sinh viên GDNN']);
   $a=$c->institutions()->create(['name'=>'Tỉnh A','quota_group'=>'school']);$b=$c->institutions()->create(['name'=>'Tỉnh B','quota_group'=>'school']);
-  $register=function(string $email,array $over=[])use($c,$uni,$a){auth('submitter')->logout();return $this->post(route('portal.register'),array_replace(['name'=>'Cán bộ','position'=>'Giảng viên','phone'=>'0911111111','email'=>$email,'password'=>'secret123','password_confirmation'=>'secret123','competition'=>$c->slug,'officer_audience_ids'=>[$uni->id],'province_id'=>$a->id,'new_institution_name'=>'  Trường Đại học   Mới ','registration_letter'=>UploadedFile::fake()->createWithContent('cv.pdf',"%PDF-1.4\n%%EOF")],$over));};
+  $this->actingAs(\App\Models\User::factory()->create(['is_admin'=>true]));
+  $create=fn(string $email,array $over=[])=>$this->post(route('admin.submitters.store'),array_replace(['name'=>'Cán bộ','position'=>'Giảng viên','phone'=>'0911111111','email'=>$email,'password'=>'secret123','password_confirmation'=>'secret123','officer_audience_ids'=>[$uni->id],'province_id'=>$a->id,'new_institution_name'=>'  Trường Đại học   Mới '],$over));
   $schools=fn()=>$c->institutions()->whereNotNull('parent_id')->get();
-  $this->get(route('portal.register'))->assertOk()->assertSee('name="new_institution_name"',false);
-  $register('a@example.com',['password'=>'','name'=>''])->assertSessionHasErrors(['password'=>'Vui lòng nhập mật khẩu.','name'=>'Vui lòng nhập họ và tên.']);
-  // Nothing is added when the registration itself is rejected.
-  $register('a@example.com',['password_confirmation'=>'khac123'])->assertSessionHasErrors('password');
-  $register('a@example.com',['province_id'=>null])->assertSessionHasErrors('province_id');
-  $register('a@example.com',['province_id'=>999999])->assertSessionHasErrors('province_id');
-  $register('a@example.com',['new_institution_name'=>'?!.'])->assertSessionHasErrors('new_institution_name');
+  $this->get(route('admin.submitters.create'))->assertOk()->assertSee('name="new_institution_name"',false);
+  $create('a@example.com',['password'=>'','name'=>''])->assertSessionHasErrors(['password'=>'Vui lòng nhập mật khẩu.','name'=>'Vui lòng nhập họ và tên.']);
+  // Nothing is added when the account itself is rejected.
+  $create('a@example.com',['password_confirmation'=>'khac123'])->assertSessionHasErrors('password');
+  $create('a@example.com',['province_id'=>null])->assertSessionHasErrors('province_id');
+  $create('a@example.com',['province_id'=>999999])->assertSessionHasErrors('province_id');
+  $create('a@example.com',['new_institution_name'=>'?!.'])->assertSessionHasErrors('new_institution_name');
   Submitter::created(fn($account)=>$account->email==='fail@example.com'?throw \Illuminate\Validation\ValidationException::withMessages(['email'=>'Lỗi sau khi đã thêm trường.']):null);
-  $register('fail@example.com')->assertSessionHasErrors('email');
-  $register('a@example.com',['officer_audience_ids'=>[$thpt->id]])->assertSessionHasErrors('institution_id');
+  $create('fail@example.com')->assertSessionHasErrors('email');
+  $create('a@example.com',['officer_audience_ids'=>[$thpt->id]])->assertSessionHasErrors('institution_id');
   $this->assertCount(0,$schools());$this->assertSame(0,Submitter::count());
-  $register('a@example.com')->assertSessionHasNoErrors();
+  $create('a@example.com')->assertSessionHasNoErrors();
   $school=$schools()->sole();
   $this->assertSame(['Trường Đại học Mới','university',$a->id],[$school->name,$school->quota_group,(int)$school->parent_id]);
   $account=Submitter::where('email','a@example.com')->first();
   $this->assertSame(['Trường Đại học Mới','Tỉnh A'],[$account->unit,$account->unit_province]);
   // The next officer finds it in the list; typing it again reuses it; another province or group is refused.
-  $register('b@example.com',['new_institution_name'=>'trường đại học mới'])->assertSessionHasNoErrors();
+  $create('b@example.com',['new_institution_name'=>'trường đại học mới'])->assertSessionHasNoErrors();
   $this->assertSame('Trường Đại học Mới',Submitter::where('email','b@example.com')->value('unit'));
-  $register('c@example.com',['province_id'=>$b->id])->assertSessionHasErrors('new_institution_name');
-  $register('c@example.com',['officer_audience_ids'=>[$voc->id]])->assertSessionHasErrors('new_institution_name');
+  $create('c@example.com',['province_id'=>$b->id])->assertSessionHasErrors('new_institution_name');
+  $create('c@example.com',['officer_audience_ids'=>[$voc->id]])->assertSessionHasErrors('new_institution_name');
   $this->assertCount(1,$schools());
   // Same on the profile page.
   $this->actingAs($account,'submitter')->put(route('portal.profile.update'),['name'=>'Cán bộ','position'=>'Giảng viên','phone'=>'0911111111','email'=>'a@example.com','officer_audience_ids'=>[$voc->id],'province_id'=>$b->id,'new_institution_name'=>'Trường Cao đẳng Mới'])->assertSessionHasNoErrors();
   $this->assertSame(['Trường Cao đẳng Mới','Tỉnh B'],[$account->fresh()->unit,$account->fresh()->unit_province]);
   $this->assertDatabaseHas('competition_institutions',['competition_id'=>$c->id,'name'=>'Trường Cao đẳng Mới','quota_group'=>'vocational','parent_id'=>$b->id]);
-  $this->get(route('submissions.create',$c))->assertOk()->assertSee('Trường Cao đẳng Mới');
+  $this->get(route('portal.profile'))->assertOk()->assertSee('Trường Cao đẳng Mới');
  }
  private function restoreTransactionAfterProvisioning(): void
  {

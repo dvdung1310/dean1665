@@ -7,7 +7,7 @@
     $memberMax = \App\Support\ProjectMembers::MAX_MEMBERS;
 @endphp
 <div class="pm-members" data-pm-members data-max="{{ $memberMax }}">
-    <p class="pm-help"><i class="fa-solid fa-circle-info"></i> Đội thi có từ 01 đến 05 người: trưởng nhóm và tối đa 04 thành viên. Nhập đầy đủ họ tên, ngày sinh, trường/lớp hoặc ngành học, vai trò và phần việc trực tiếp thực hiện của từng thành viên.</p>
+    <p class="pm-help"><i class="fa-solid fa-circle-info"></i> Đội thi có từ 01 đến 05 người: trưởng nhóm và tối đa 04 thành viên. Nhập đầy đủ họ tên, ngày sinh, trường/lớp hoặc ngành học và vai trò của từng thành viên.</p>
     @error('members')<p class="pm-error" role="alert">{{ $message }}</p>@enderror
     <div class="pm-list" data-pm-list>
         @foreach($memberRows as $index => $member)

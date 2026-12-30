@@ -100,6 +100,67 @@ class CompetitionProvincesTest extends TestCase
         $this->assertSame('Tỉnh An Giang', $competition->institutions()->where('name', 'Trường B')->first()->parent->name);
     }
 
+    public function test_project_list_shows_the_province_of_each_project(): void
+    {
+        $competition = Competition::create(['name' => 'Cuộc thi', 'slug' => 'cuoc-thi-cot-tinh', 'is_active' => true, 'submission_starts_at' => now()->subDay(), 'submission_ends_at' => now()->addDay()]);
+        app(CompetitionTableManager::class)->provision($competition);
+        $this->restoreTransactionAfterProvisioning();
+        $province = $competition->institutions()->create(['name' => 'Tỉnh A', 'quota_group' => 'school']);
+        $school = $competition->institutions()->create(['name' => 'Trường Đại học A', 'quota_group' => 'university', 'parent_id' => $province->id]);
+        $orphan = $competition->institutions()->create(['name' => 'Trường chưa gắn tỉnh', 'quota_group' => 'university']);
+        $project = fn (array $data) => DB::table($competition->table_prefix.'projects')->insertGetId(['code' => (string) Str::uuid(), 'title' => 'Dự án', 'status' => 'submitted', 'data' => json_encode($data)]);
+        $expected = [
+            $project(['institution' => ['id' => $province->id], 'province' => ['id' => $province->id]]) => 'Tỉnh A',
+            $project(['institution' => ['id' => $school->id]]) => 'Tỉnh A',
+            $project(['province' => ['id' => 999999, 'name' => 'Tỉnh đã xóa']]) => 'Tỉnh đã xóa',
+            $project(['institution' => ['id' => $orphan->id]]) => null,
+            $project([]) => null,
+        ];
+
+        $response = $this->actingAs(User::factory()->create(['is_admin' => true]))->get(route('admin.competitions.projects.index', $competition))->assertOk()
+            ->assertSee('<th data-col="province">Tỉnh/Thành phố</th>', false)->assertSee('<td data-col="province">Tỉnh A</td>', false)
+            ->assertSee('<td data-col="province">—</td>', false)->assertSee('data-column-menu', false);
+        $this->assertEquals($expected, $response->viewData('projectProvinces')->all());
+    }
+
+    public function test_project_list_filters_by_several_provinces_and_universities(): void
+    {
+        $competition = Competition::create(['name' => 'Cuộc thi', 'slug' => 'cuoc-thi-loc-nhieu', 'is_active' => true, 'submission_starts_at' => now()->subDay(), 'submission_ends_at' => now()->addDay()]);
+        app(CompetitionTableManager::class)->provision($competition);
+        $this->restoreTransactionAfterProvisioning();
+        [$a, $b, $c] = array_map(fn ($name) => $competition->institutions()->create(['name' => $name, 'quota_group' => 'school']), ['Tỉnh A', 'Tỉnh B', 'Tỉnh C']);
+        $schoolA = $competition->institutions()->create(['name' => 'Đại học A', 'quota_group' => 'university', 'parent_id' => $a->id]);
+        $schoolC = $competition->institutions()->create(['name' => 'Đại học C', 'quota_group' => 'university', 'parent_id' => $c->id]);
+        $project = fn (array $data) => DB::table($competition->table_prefix.'projects')->insertGetId(['code' => (string) Str::uuid(), 'title' => 'Dự án', 'status' => 'submitted', 'data' => json_encode($data)]);
+        $inA = $project(['institution' => ['id' => $a->id], 'province' => ['id' => $a->id]]);
+        $inB = $project(['institution' => ['id' => $b->id], 'province' => ['id' => $b->id]]);
+        $inC = $project(['province' => ['id' => $c->id]]);
+        $atA = $project(['institution' => ['id' => $schoolA->id]]);
+        $atC = $project(['institution' => ['id' => $schoolC->id], 'province' => ['id' => $c->id]]);
+        $project([]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $url = fn (array $query, string $route = 'index') => route('admin.competitions.projects.'.$route, ['competition' => $competition] + $query);
+        $cases = [
+            [['province_ids' => "$a->id,$b->id"], [$inA, $inB, $atA]],
+            [['province_ids' => 'all'], [$inA, $inB, $inC, $atA, $atC]],
+            [['institution_ids' => 'all'], [$atA, $atC]],
+            [['institution_ids' => "$schoolA->id,$schoolC->id"], [$atA, $atC]],
+            [['province_ids' => "$a->id,$b->id", 'institution_ids' => 'all'], [$atA]],
+            // Bộ lọc bên ngoài bị bỏ qua khi đã chọn ở "Bộ lọc +".
+            [['province_ids' => (string) $b->id, 'province_id' => $c->id, 'institution_id' => $schoolC->id], [$inB]],
+            [['province_id' => $c->id], [$inC, $atC]],
+            [['province_ids' => '999999'], []],
+        ];
+        foreach ($cases as [$query, $expected]) {
+            $response = $this->get($url($query))->assertOk();
+            $this->assertEqualsCanonicalizing($expected, $response->viewData('projects')->pluck('id')->all(), json_encode($query));
+        }
+        $this->get($url(['province_ids' => '1,x']))->assertSessionHasErrors('province_ids');
+        $this->get($url(['province_ids' => "$a->id,$b->id"], 'export'))->assertOk();
+        $this->get(route('admin.competitions.reports.registrations', ['competition' => $competition, 'province_ids' => "$a->id,$b->id", 'institution_ids' => 'all']))->assertOk();
+    }
+
     public function test_admin_adds_and_deletes_provinces_without_breaking_linked_data(): void
     {
         $competition = Competition::create(['name' => 'Cuộc thi', 'slug' => 'cuoc-thi-them-xoa', 'is_active' => true, 'submission_starts_at' => now()->subDay(), 'submission_ends_at' => now()->addDay()]);

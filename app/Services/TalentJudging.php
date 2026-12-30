@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
-use App\Models\{Competition, JudgePanel, TalentCandidate, TalentMemberScore};
+use App\Models\{Competition, CompetitionResult, JudgePanel, TalentCandidate, TalentMemberScore, TalentProjectPick};
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\{DB, Schema};
+use Illuminate\Validation\ValidationException;
 
 /**
+ * Vòng chung kết: giám khảo được phân công chọn dự án vào Talent Pool, rồi chấm cá nhân thành viên các dự án mình đã chọn.
+ *
  * Chấm cá nhân thành viên nhóm ở Vòng chung kết (theo 05 tiêu chí Talent Pool) và xét điều kiện đề xuất:
  * - Điểm cá nhân = trung bình điểm của các giám khảo trong BGK đã chấm (có mặt), đạt từ 80% tổng điểm tối đa (80/100);
  * - Ít nhất 2/3 giám khảo có mặt đồng ý;
@@ -19,6 +22,47 @@ class TalentJudging
     public const MAX_PER_PANEL = 2;
 
     public function __construct(private CompetitionTableManager $tables) {}
+
+    /** Quyết định của các giám khảo đang được phân công chấm Chung kết: [project_id => [judge_id => true (chọn) | false (không chọn)]]; chưa quyết định thì không có khóa. */
+    public function choices(Competition $competition): Collection
+    {
+        $pivot = $this->tables->table($competition, 'final_judge');
+        if (!Schema::hasTable($pivot)) return collect();
+
+        return DB::table('talent_project_picks as picks')
+            ->join($pivot.' as assigned', fn ($join) => $join->on('assigned.project_id', '=', 'picks.project_id')->on('assigned.judge_id', '=', 'picks.judge_id'))
+            ->where('picks.competition_id', $competition->id)->get(['picks.project_id', 'picks.judge_id', 'picks.selected'])
+            ->groupBy('project_id')->map(fn ($rows) => $rows->mapWithKeys(fn ($row) => [(int) $row->judge_id => (bool) $row->selected]));
+    }
+
+    /** Dự án có trong Talent Pool: ít nhất một giám khảo chọn, hoặc đã có điểm cá nhân (kể cả khi đổi phân công sau đó). */
+    public function selectedProjectIds(Competition $competition): Collection
+    {
+        return $this->choices($competition)->filter(fn ($judges) => $judges->contains(true))->keys()
+            ->merge(TalentMemberScore::where('competition_id', $competition->id)->distinct()->pluck('project_id'))
+            ->map(fn ($id) => (int) $id)->unique()->values();
+    }
+
+    public function isSelected(Competition $competition, int $projectId): bool
+    {
+        return $this->selectedProjectIds($competition)->contains($projectId);
+    }
+
+    /** Quyết định của một giám khảo: true (chọn), false (không chọn), null (chưa quyết định). */
+    public function choiceOf(Competition $competition, int $projectId, int $judgeId): ?bool
+    {
+        return TalentProjectPick::where(['competition_id' => $competition->id, 'project_id' => $projectId, 'judge_id' => $judgeId])->first()?->selected;
+    }
+
+    /** Giám khảo chọn / không chọn dự án. Đã chấm thành viên thì phải xóa điểm trước khi chuyển sang không chọn, để không mất hoặc "treo" điểm. */
+    public function pick(Competition $competition, int $projectId, int $judgeId, bool $selected): void
+    {
+        $key = ['competition_id' => $competition->id, 'project_id' => $projectId, 'judge_id' => $judgeId];
+        if (!$selected && TalentMemberScore::where($key)->exists()) {
+            throw ValidationException::withMessages(['selected' => 'Bạn đã chấm điểm thành viên của dự án này. Hãy xóa hết điểm đã chấm rồi mới chuyển sang Không chọn.']);
+        }
+        TalentProjectPick::updateOrCreate($key, ['selected' => $selected]);
+    }
 
     /** Phiếu của một giám khảo cho các thành viên của dự án, theo member_id. */
     public function forJudge(Competition $competition, int $projectId, int $judgeId): Collection

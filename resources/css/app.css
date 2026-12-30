@@ -14450,7 +14450,6 @@ body:has(.pt-modal[open]){overflow:hidden}
 .pm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
 .pm-grid label{display:flex;flex-direction:column;gap:6px;min-width:0;color:#344054;font-size:12.5px;font-weight:700}
 .pm-grid label b{color:#dc2626}
-.pm-grid .pm-wide{grid-column:1/-1}
 .pm-grid input,.pm-grid textarea{width:100%;box-sizing:border-box;min-height:40px;padding:8px 11px;border:1px solid #cfd9e6!important;border-radius:7px!important;background:#fff!important;color:#101828;font:500 13px inherit;outline:0}
 .pm-grid textarea{min-height:64px;resize:vertical;line-height:1.5}
 .pm-grid input:focus,.pm-grid textarea:focus{border-color:#0b3d91!important;box-shadow:0 0 0 3px #0b3d9118!important}
@@ -14472,9 +14471,8 @@ body:has(.pt-modal[open]){overflow:hidden}
 .pm-role{white-space:nowrap}
 .pm-contact{display:block;margin-top:3px;color:#667085;font-size:12px}
 .pm-nowrap{white-space:nowrap}
-.pm-task{min-width:220px;white-space:pre-line}
 .pm-empty{padding:18px!important;text-align:center;color:#98a2b3!important}
-@media(max-width:640px){.pm-grid{grid-template-columns:1fr}.pm-grid .pm-wide{grid-column:auto}.pm-row{padding:12px}}
+@media(max-width:640px){.pm-grid{grid-template-columns:1fr}.pm-row{padding:12px}}
 .pm-label{display:block}
 .pm-label b{color:#dc2626}
 

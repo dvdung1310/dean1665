@@ -70,6 +70,29 @@ class SubmitterProfileController extends Controller
         return redirect()->route('portal.profile')->with('success', 'Đã cập nhật thông tin cán bộ.');
     }
 
+    /** Bước bắt buộc sau khi đăng nhập nếu tài khoản chưa có công văn; nộp xong mới được nộp bài. */
+    public function letterForm()
+    {
+        $account = $this->account();
+        if ($this->officer->hasLetter($account)) return redirect()->route('portal.profile');
+
+        return view('portal.letter', ['account' => $account]);
+    }
+
+    public function storeLetter(Request $request)
+    {
+        $account = $this->account();
+        $request->validate(
+            ['registration_letter' => 'required|file|mimes:pdf|extensions:pdf|max:51200'],
+            ['registration_letter.required' => 'Vui lòng chọn tệp công văn cử dự thi.'],
+        );
+        $oldLetter = $account->registration_letter_path;
+        $account->update($this->officer->storeLetter($account, $request->file('registration_letter')));
+        if ($oldLetter) Storage::disk('local')->delete($oldLetter);
+
+        return redirect()->intended(route('portal.projects'))->with('success', 'Đã nộp công văn. Bạn có thể nộp bài dự thi.');
+    }
+
     public function letter(Request $request)
     {
         $account = $this->account();

@@ -32,7 +32,7 @@ class ProjectMembersTest extends TestCase
 
     private function member(int $i): array
     {
-        return ['name' => "Thành viên $i", 'birth_date' => '2008-01-0'.($i % 9 + 1), 'class' => 'Lớp 11A', 'team_role' => 'Vai trò '.$i, 'task' => 'Phần việc '.$i, 'phone' => '', 'email' => ''];
+        return ['name' => "Thành viên $i", 'birth_date' => '2008-01-0'.($i % 9 + 1), 'class' => 'Lớp 11A', 'team_role' => 'Vai trò '.$i, 'phone' => '', 'email' => ''];
     }
 
     private function base(array $extra = []): array
@@ -42,23 +42,25 @@ class ProjectMembersTest extends TestCase
 
     public function test_draft_saves_leader_and_member_details(): void
     {
-        $this->actingAsOfficer([], false);
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->actingAsOfficer();
         $this->post(route('submissions.store', $this->competition), $this->base([
-            'leader_name' => 'Trưởng nhóm A', 'leader_birth_date' => '2007-03-04', 'leader_task' => 'Điều phối',
-            'members' => [$this->member(1), ['name' => '', 'birth_date' => '', 'class' => '', 'team_role' => '', 'task' => ''], $this->member(2)],
+            'leader_name' => 'Trưởng nhóm A', 'leader_birth_date' => '2007-03-04',
+            'members' => [$this->member(1), ['name' => '', 'birth_date' => '', 'class' => '', 'team_role' => ''], $this->member(2)],
         ]))->assertRedirect(route('portal.projects'))->assertSessionHasNoErrors();
 
         $table = $this->tables->table($this->competition, 'members');
         $this->assertSame(3, DB::table($table)->count(), 'Dòng trống phải bị bỏ qua');
         $leader = json_decode(DB::table($table)->where('role', 'leader')->value('data'), true);
-        $this->assertSame(['2007-03-04', 'Điều phối'], [$leader['birth_date'], $leader['task']]);
+        $this->assertSame('2007-03-04', $leader['birth_date']);
         $member = json_decode(DB::table($table)->where('name', 'Thành viên 1')->value('data'), true);
-        $this->assertSame(['Lớp 11A', 'Vai trò 1', 'Phần việc 1'], [$member['class'], $member['team_role'], $member['task']]);
+        $this->assertSame(['Lớp 11A', 'Vai trò 1'], [$member['class'], $member['team_role']]);
     }
 
     public function test_team_is_limited_to_five_people(): void
     {
-        $this->actingAsOfficer([], false);
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->actingAsOfficer();
         $this->post(route('submissions.store', $this->competition), $this->base([
             'members' => array_map(fn ($i) => $this->member($i), range(1, ProjectMembers::MAX_MEMBERS + 1)),
         ]))->assertSessionHasErrors('members');
@@ -67,10 +69,11 @@ class ProjectMembersTest extends TestCase
 
     public function test_official_submission_requires_every_member_detail(): void
     {
-        $this->actingAsOfficer([], false);
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->actingAsOfficer();
         $this->post(route('submissions.store', $this->competition), $this->base([
             'status' => 'submitted', 'members' => [['name' => 'Thiếu thông tin']],
-        ]))->assertSessionHasErrors(['members.0.birth_date', 'members.0.class', 'members.0.team_role', 'members.0.task', 'leader_birth_date', 'leader_task']);
+        ]))->assertSessionHasErrors(['members.0.birth_date', 'members.0.class', 'members.0.team_role', 'leader_birth_date']);
     }
 
     public function test_officer_can_edit_and_remove_members(): void
@@ -83,14 +86,14 @@ class ProjectMembersTest extends TestCase
         $this->actingAs($officer, 'submitter')->get(route('portal.edit', [$this->competition, $id]))->assertOk()->assertSee('Cũ 2');
         $this->put(route('portal.update', [$this->competition, $id]), [
             'status' => 'draft', 'title' => 'Dự án',
-            'leader' => ['name' => 'Trưởng', 'school' => '', 'phone' => '', 'email' => '', 'class' => '', 'birth_date' => '2007-01-01', 'task' => 'Điều phối'],
+            'leader' => ['name' => 'Trưởng', 'school' => '', 'phone' => '', 'email' => '', 'class' => '', 'birth_date' => '2007-01-01'],
             'edit_members' => '1', 'members' => [array_replace($this->member(1), ['name' => 'Cũ 1 đã sửa'])],
         ])->assertSessionHasNoErrors();
 
         $this->assertSame(['Cũ 1 đã sửa'], DB::table($members)->where('project_id', $id)->where('role', 'member')->pluck('name')->all());
-        $this->assertSame('Phần việc 1', json_decode(DB::table($members)->where('name', 'Cũ 1 đã sửa')->value('data'), true)['task']);
+        $this->assertArrayNotHasKey('task', json_decode(DB::table($members)->where('name', 'Cũ 1 đã sửa')->value('data'), true));
         $this->get(route('portal.show', [$this->competition, $id]))->assertOk()
-            ->assertSee('Phần việc trực tiếp thực hiện')->assertSee('Cũ 1 đã sửa')->assertSee('Vai trò 1')->assertSee('01/01/2007');
+            ->assertDontSee('Phần việc')->assertSee('Cũ 1 đã sửa')->assertSee('Vai trò 1')->assertSee('01/01/2007');
     }
 
     public function test_officer_cannot_exceed_member_limit_when_editing(): void
@@ -111,16 +114,16 @@ class ProjectMembersTest extends TestCase
         $rounds = $this->tables->table($this->competition, 'rounds');
         $this->tables->ensureDefaultRounds($rounds);
         $round = DB::table($rounds)->value('id');
-        $id = DB::table($this->tables->table($this->competition, 'projects'))->insertGetId(['code' => 'DA-3', 'title' => 'Dự án admin', 'status' => 'submitted', 'category_id' => $category->id, 'audience_id' => $audience->id, 'current_round_id' => $round, 'submitted_by' => $officer->id, 'data' => json_encode(['officer' => ['name' => 'Cán bộ'], 'leader' => ['name' => 'Trưởng X', 'birth_date' => '2006-02-03', 'task' => 'Điều phối']]), 'created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table($this->tables->table($this->competition, 'projects'))->insertGetId(['code' => 'DA-3', 'title' => 'Dự án admin', 'status' => 'submitted', 'category_id' => $category->id, 'audience_id' => $audience->id, 'current_round_id' => $round, 'submitted_by' => $officer->id, 'data' => json_encode(['officer' => ['name' => 'Cán bộ'], 'leader' => ['name' => 'Trưởng X', 'birth_date' => '2006-02-03', 'task' => 'Phần việc cũ']]), 'created_at' => now(), 'updated_at' => now()]);
         $members = $this->tables->table($this->competition, 'members');
-        DB::table($members)->insert(['project_id' => $id, 'role' => 'leader', 'name' => 'Trưởng X', 'data' => json_encode(ProjectMembers::leaderData(['class' => 'K65', 'birth_date' => '2006-02-03', 'task' => 'Điều phối'])), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table($members)->insert(['project_id' => $id, 'role' => 'leader', 'name' => 'Trưởng X', 'data' => json_encode(ProjectMembers::leaderData(['class' => 'K65', 'birth_date' => '2006-02-03'])), 'created_at' => now(), 'updated_at' => now()]);
         DB::table($members)->insert(['project_id' => $id, 'role' => 'member', 'name' => 'Thành viên Y', 'data' => json_encode(ProjectMembers::memberData($this->member(3))), 'created_at' => now(), 'updated_at' => now()]);
 
         $this->actingAs(User::factory()->create(['is_admin' => true]), 'web');
         $this->get(route('admin.competitions.projects.show', [$this->competition, $id]))->assertOk()
-            ->assertSee('Thành viên Y')->assertSee('Vai trò 3')->assertSee('Phần việc 3')->assertSee('03/02/2006');
+            ->assertSee('Thành viên Y')->assertSee('Vai trò 3')->assertDontSee('Phần việc')->assertSee('03/02/2006');
         $this->get(route('admin.competitions.projects.edit', [$this->competition, $id]))->assertOk()
-            ->assertSee('name="members[0][task]"', false)->assertSee('Phần việc 3')->assertSee('name="leader_task"', false)
+            ->assertSee('name="members[0][team_role]"', false)->assertDontSee('[task]', false)->assertDontSee('leader_task', false)->assertDontSee('Phần việc')
             ->assertSeeInOrder(['Cán bộ nộp bài', 'Công văn cử dự thi', '<b>01</b> Thông tin đội thi', 'Thông tin người hướng dẫn', 'Trạng thái hồ sơ', '<b>02</b> Thông tin dự án', 'Thông tin bổ sung'], false)
             ->assertDontSee('name="leader_phone"', false)->assertDontSee('name="officer_name"', false)->assertDontSee('name="registration_letter"', false);
 
@@ -140,7 +143,7 @@ class ProjectMembersTest extends TestCase
 
         $this->put(route('admin.competitions.projects.update', [$this->competition, $id]), [
             'title' => 'Dự án admin', 'category_id' => $category->id, 'audience_id' => $audience->id, 'current_round_id' => $round, 'status' => 'submitted',
-            'leader_name' => 'Trưởng X', 'leader_birth_date' => '2006-02-03', 'leader_task' => 'Điều phối mới',
+            'leader_name' => 'Trưởng X', 'leader_birth_date' => '2006-02-03',
             'members' => [array_replace($this->member(4), ['name' => 'Thành viên Z'])],
             'mentors' => [['name' => 'Cô Hướng Dẫn', 'unit' => 'Trường A', 'role' => 'Hướng dẫn chuyên môn']],
         ])->assertSessionHasNoErrors();
@@ -150,7 +153,7 @@ class ProjectMembersTest extends TestCase
         $sheet = IOFactory::load($response->getFile()->getPathname())->getActiveSheet();
         $found = false;
         foreach ($sheet->getRowIterator(4, 4) as $row) foreach ($row->getCellIterator() as $cell) {
-            if (str_contains((string) $cell->getValue(), 'Thành viên Z – ')) $found = str_contains($cell->getValue(), 'Phần việc 4');
+            if (str_contains((string) $cell->getValue(), 'Thành viên Z – ')) $found = str_ends_with(trim($cell->getValue()), 'Vai trò 4');
         }
         $this->assertTrue($found, 'File Excel phải có cột thành viên đội thi');
     }

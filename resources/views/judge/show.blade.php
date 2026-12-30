@@ -9,7 +9,7 @@
     $provinceName = $item->data['province']['name'] ?? null;
     $teamImage = $item->data['team_image'] ?? null;
     $sections = ['jd-officer' => 'Cán bộ nộp bài', 'jd-team' => 'Đội thi', 'jd-mentors' => 'Hướng dẫn', 'jd-project' => 'Dự án', 'jd-docs' => 'Tài liệu', 'jd-extra' => 'Bổ sung'];
-    if ($stage === 'chung-ket') $sections = array_slice($sections, 0, 2, true) + ['jd-talent' => 'Chấm cá nhân'] + array_slice($sections, 2, null, true);
+    if ($talentStage) $sections = array_slice($sections, 0, 2, true) + ['jd-talent' => 'Talent Pool'] + array_slice($sections, 2, null, true);
     $dash = fn ($value) => filled($value) ? $value : '—';
     $sizeText = fn ($bytes) => $bytes ? ($bytes >= 1048576 ? number_format($bytes / 1048576, 1, ',', '.').' MB' : max(1, round($bytes / 1024)).' KB') : null;
     $mediaType = function ($document) {
@@ -82,7 +82,6 @@
             <div><dt>Ngày sinh</dt><dd>{{ \App\Support\ProjectMembers::date($leader['birth_date'] ?? null) }}</dd></div>
             <div><dt>Trường học</dt><dd>{{ $dash($leader['school'] ?? null) }}</dd></div>
             <div><dt>Lớp/ngành học</dt><dd>{{ $dash($leader['class'] ?? null) }}</dd></div>
-            <div><dt>Phần việc trực tiếp thực hiện</dt><dd>{{ $dash($leader['task'] ?? null) }}</dd></div>
         </dl>
         <h3 class="jd-sub">Thành viên trong nhóm</h3>
         @include('competitions.member-table', ['members' => $members])
@@ -97,13 +96,22 @@
         @endif
     </section>
 
-    @if($stage === 'chung-ket')
+    @if($talentStage)
+    <section class="jd-card jd-talent" id="jd-talent">
+        <h2><span><i class="fa-solid fa-star"></i></span>Bước 1: Chọn dự án vào Talent Pool</h2>
+        <div class="jd-talent-pick">
+            <p class="jd-talent-note">@if($talentOpen)<b>Bạn đã chọn dự án này vào Talent Pool.</b> Hãy chấm điểm từng thành viên ở Bước 2.@else{{ $talentChoice === false ? 'Bạn đã không chọn dự án này.' : 'Bạn chưa quyết định với dự án này.' }} Chọn dự án vào Talent Pool để mở phần chấm điểm từng thành viên (Bước 2).@endif</p>
+            @include('judge.talent-pick', ['slug' => $item->route_slug, 'choice' => $talentChoice, 'return' => 'show'])
+        </div>
+    </section>
+    @endif
+    @if($talentOpen)
     @php
         $talentMax = array_sum(array_column($talentCriteria, 'max'));
         $memberErrors = collect($errors->getMessages())->filter(fn ($messages, $key) => str_starts_with($key, 'members.'))->flatten()->unique();
     @endphp
-    <section class="jd-card jd-talent" id="jd-talent">
-        <h2><span><i class="fa-solid fa-user-graduate"></i></span>Chấm điểm cá nhân các thành viên trong nhóm <em>Talent Pool</em></h2>
+    <section class="jd-card jd-talent" id="jd-talent-members">
+        <h2><span><i class="fa-solid fa-user-graduate"></i></span>Bước 2: Chấm điểm cá nhân các thành viên trong nhóm <em>Talent Pool</em></h2>
         <p class="jd-talent-note">Chấm từng thành viên theo 05 tiêu chí Talent Pool. Điểm cá nhân là <b>trung bình điểm của các thành viên BGK tham gia chấm</b>. Điều kiện đề xuất: từ <b>{{ number_format(\App\Services\TalentJudging::MIN_RATE * $talentMax, 0, ',', '.') }}/{{ number_format($talentMax, 0, ',', '.') }} điểm</b>, ít nhất <b>2/3</b> thành viên BGK có mặt đồng ý và tối đa <b>02 cá nhân/BGK</b> (không bắt buộc đủ). Để trống cả 05 tiêu chí nếu không chấm thành viên đó.</p>
         <details class="jd-talent-guide">
             <summary><i class="fa-solid fa-list-check"></i> Tiêu chí và biểu hiện cần xem xét</summary>
@@ -188,6 +196,7 @@
         @if($firstViewable)
             <div class="jd-viewer-head"><i class="fa-solid fa-display"></i> <b data-media-title>{{ $firstViewable->name }}</b><div class="jd-zoom-bar" data-media-zoom hidden></div></div>
             <div class="jd-viewer-stage" data-media-stage></div>
+            <a class="jd-open-tab" data-media-open target="_blank" rel="noopener" hidden><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Mở PDF toàn màn hình</a>
         @endif
     </section>
 
@@ -196,16 +205,38 @@
         <dl class="jd-stack-dl">@include('competitions.additional-info-details', ['additionalInfo' => $item->data['additional_info'] ?? []])</dl>
     </section>
 </section>
-<aside class="judge-score-panel jd-panel">
-<div class="jd-panel-head"><h2><i class="fa-solid fa-star-half-stroke"></i> Phiếu chấm</h2><span @class(['is-final' => $stage === 'chung-ket'])>{{ $stageConfig['round'] }}</span></div>
+<div class="jd-panel-backdrop" data-panel-close></div>
+<aside class="judge-score-panel jd-panel" id="jd-score-panel" aria-label="{{ $projectScoring ? 'Phiếu chấm' : 'Talent Pool' }}" @if($errors->hasAny(['criteria_scores', 'criteria_scores.*', 'score', 'comments', 'reason'])) data-panel-autoopen @endif>
+<div class="jd-panel-head"><h2><i class="fa-solid {{ $projectScoring ? 'fa-star-half-stroke' : 'fa-user-graduate' }}"></i> {{ $projectScoring ? 'Phiếu chấm' : 'Talent Pool' }}</h2><span @class(['is-final' => $stage === 'chung-ket'])>{{ $stageConfig['round'] }}</span><button type="button" class="jd-panel-close" data-panel-close aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
 @if(count($stages) > 1)
     <nav class="jd-stage-switch" aria-label="Chọn vòng chấm">
         @foreach($stages as $key)
-            <a href="{{ route('judge.show', [$competition, $item->route_slug, 'vong' => $key]) }}" @class(['active' => $stage === $key])><i class="fa-solid {{ $key === 'chung-ket' ? 'fa-trophy' : 'fa-clipboard-check' }}"></i> Phiếu {{ Str::lower(\App\Http\Controllers\JudgePortalController::STAGES[$key]['label']) }}</a>
+            <a href="{{ route('judge.show', [$competition, $item->route_slug, 'vong' => $key]) }}" @class(['active' => $stage === $key])><i class="fa-solid {{ $key === 'chung-ket' ? 'fa-trophy' : 'fa-clipboard-check' }}"></i> {{ \App\Http\Controllers\JudgePortalController::scoresProjects($key) ? 'Phiếu' : 'Chấm' }} {{ Str::lower(\App\Http\Controllers\JudgePortalController::STAGES[$key]['label']) }}</a>
         @endforeach
     </nav>
 @endif
 @include('judge.project-analysis')
+@if($semifinal)
+    <div class="jd-semifinal">
+        <span>Điểm trung bình Vòng bán kết<small>{{ $semifinal->average === null ? 'Dự án chưa có phiếu bán kết đã nộp' : 'Trung bình '.$semifinal->judges.' phiếu giám khảo đã nộp' }}</small></span>
+        <div><b>{{ $semifinal->average === null ? '–' : number_format($semifinal->average, 2, ',', '.') }}</b>@if($semifinal->average !== null && $semifinal->max > 0)<em>/{{ rtrim(rtrim(number_format($semifinal->max, 2, ',', '.'), '0'), ',') }}</em>@endif</div>
+    </div>
+@endif
+@if(!$projectScoring)
+    @php
+        $myTotals = $members->map(fn ($member) => $talentScores->get($member->id)?->total)->filter(fn ($total) => $total !== null);
+    @endphp
+    <ol class="jd-steps">
+        <li @class(['done' => $talentChoice !== null])>
+            <b>Bước 1: Chọn vào Talent Pool</b><small>{{ $talentOpen ? 'Bạn đã chọn dự án này.' : ($talentChoice === false ? 'Bạn đã không chọn dự án này.' : 'Bạn chưa quyết định với dự án này.') }}</small>
+            @include('judge.talent-pick', ['slug' => $item->route_slug, 'choice' => $talentChoice, 'return' => 'show'])
+        </li>
+        <li @class(['done' => $myTotals->isNotEmpty(), 'off' => !$talentOpen])>
+            <b>Bước 2: Chấm điểm từng thành viên</b><small>{{ $talentOpen ? 'Đã chấm '.$myTotals->count().'/'.$members->count().' thành viên.' : 'Mở sau khi bạn chọn dự án.' }}</small>
+            @if($talentOpen)<a href="#jd-talent-members" data-panel-close><i class="fa-solid fa-user-graduate" aria-hidden="true"></i> {{ $myTotals->isNotEmpty() ? 'Xem / sửa điểm thành viên' : 'Chấm thành viên' }}</a>@endif
+        </li>
+    </ol>
+@else
 @forelse($rounds as $round)
     @php
         $score = $scores[$round->id] ?? null;
@@ -249,7 +280,7 @@
                     <em>Tự động tổng hợp từ tiêu chí con</em>
                 @else
                     <select name="criteria_scores[{{ $criterion['id'] }}]" data-score-field data-max="{{ $scoreMax }}" data-name="{{ $criterion['name'] }}" @disabled($locked)>
-                        <option value="">-- Chọn điểm --</option>
+                        <option value="">Chọn</option>
                         @foreach($options as $option)<option value="{{ $option }}" @selected(filled($current) && abs($option - (float) $current) < 0.0001)>{{ str_replace('.', ',', (string) (float) $option) }}</option>@endforeach
                     </select>
                 @endif
@@ -259,14 +290,16 @@
         @endforelse
         </div>
         <label class="jd-comment">Nhận xét<textarea name="comments" rows="4" maxlength="3000" placeholder="Nhận xét về điểm mạnh, hạn chế và góp ý cho dự án" @disabled($locked)>{{ $comments }}</textarea></label>
-        <div class="jd-sheet-total"><span>Tổng điểm</span><b data-score-total>{{ number_format((float) ($locked ? ($score?->total_score ?? 0) : 0), 2, ',', '.') }}</b></div>
+        <div class="jd-sheet-foot">
+        <div class="jd-sheet-total"><span>Tổng điểm<small>Đã chấm <span data-score-count>–</span> tiêu chí</small></span><div><b data-score-total>{{ number_format((float) ($locked ? ($score?->total_score ?? 0) : 0), 2, ',', '.') }}</b><em>/{{ rtrim(rtrim(number_format((float) collect($round->criteria)->reject(fn ($criterion) => $parentIds->contains($criterion['id']))->sum('max_score'), 2, ',', '.'), '0'), ',') }}</em></div></div>
         @unless($locked)
             <div class="jd-sheet-actions">
                 <button type="submit" name="action" value="draft" class="ghost" @disabled(empty($round->criteria))><i class="fa-regular fa-floppy-disk"></i> Lưu nháp</button>
                 <button type="submit" name="action" value="submit" data-confirm-submit @disabled(empty($round->criteria))><i class="fa-solid fa-paper-plane"></i> Nộp phiếu</button>
             </div>
-            <p class="jd-sheet-hint">Nộp phiếu khi đã chấm đủ tiêu chí. Sau khi nộp, phiếu sẽ bị khóa.</p>
         @endunless
+        </div>
+        @unless($locked)<p class="jd-sheet-hint">Nộp phiếu khi đã chấm đủ tiêu chí. Sau khi nộp, phiếu sẽ bị khóa.</p>@endunless
         @if($sheet && $sheet->events->isNotEmpty())
             <details class="jd-sheet-log">
                 <summary><i class="fa-solid fa-clock-rotate-left"></i> Nhật ký phiếu ({{ $sheet->events->count() }})</summary>
@@ -288,7 +321,24 @@
 @empty
     <p class="jd-sheet-empty"><i class="fa-regular fa-rectangle-list"></i> Cuộc thi chưa có {{ Str::lower($stageConfig['round']) }}.</p>
 @endforelse
+@endif
 </aside></div>
+@php
+    $barSheet = $rounds->isNotEmpty() ? ($sheets[$rounds->first()->id] ?? null) : null;
+@endphp
+<div class="jd-bar" data-score-bar>
+    <div>
+        @if(!$projectScoring)
+        <small><span class="jd-bar-stage">{{ $stageConfig['label'] }} · </span>Talent Pool</small>
+        <b>{{ $talentOpen ? 'Đã chọn' : ($talentChoice === false ? 'Không chọn' : 'Chưa chọn') }}</b>
+        @else
+        <small><span class="jd-bar-stage">{{ $stageConfig['label'] }} · </span>@if($barSheet?->isLocked())Đã nộp phiếu @else<span data-score-count>–</span> tiêu chí @endif</small>
+        <b data-bar-total>—</b>
+        @endif
+    </div>
+    @if($talentOpen && $members->isNotEmpty())<a href="#jd-talent-members"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i> Cá nhân</a>@endif
+    <button type="button" data-panel-open aria-controls="jd-score-panel" aria-expanded="false"><i class="fa-solid {{ $projectScoring ? 'fa-star-half-stroke' : 'fa-star' }}" aria-hidden="true"></i> {{ !$projectScoring ? 'Talent Pool' : ($barSheet?->isLocked() ? 'Xem phiếu' : 'Chấm điểm') }}</button>
+</div>
 </div>
 <div class="jd-dialog" data-sheet-dialog aria-hidden="true">
     <div class="jd-dialog-backdrop" data-dialog-close></div>
@@ -338,6 +388,9 @@
         stage.className = 'jd-viewer-stage is-' + type;
         stage.replaceChildren(viewer);
         zoom.attach(viewer, type);
+        const openTab = document.querySelector('[data-media-open]');
+        openTab.hidden = type !== 'pdf';
+        openTab.href = url;
     };
     const title = document.querySelector('[data-media-title]');
     items.forEach(item => item.addEventListener('click', () => {
@@ -535,6 +588,16 @@
 .jd-viewer-stage iframe{width:100%;height:min(78vh,900px);border:0;background:#fff}
 .jd-viewer-stage video{width:100%;max-height:72vh;background:#000}
 .jd-viewer-stage img{max-width:100%;max-height:72vh;object-fit:contain}
+.jd-semifinal{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px;border:1px solid #c7d5e6!important;border-radius:8px!important;background:#eef4fc;color:#344054;font-size:13px;font-weight:700}
+.jd-semifinal small{display:block;margin-top:2px;color:#667085;font-size:12px;font-weight:400}
+.jd-semifinal>div{flex:none;white-space:nowrap}.jd-semifinal b{color:#0b3d91;font-size:20px}.jd-semifinal em{color:#667085;font-size:13px;font-style:normal}
+.jd-talent-pick{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.jd-talent-pick .jd-talent-note{flex:1 1 280px;margin:0}
+.jd-steps{display:grid;gap:10px;margin:0 0 16px;padding:0;list-style:none}
+.jd-steps li{display:grid;gap:4px;padding:12px 14px;border:1px solid #c7d5e6!important;border-left:4px solid #98a2b3!important;border-radius:8px!important;background:#fff;color:#172b4d;font-size:14px}
+.jd-steps li.done{border-left-color:#12b76a!important}.jd-steps li.off{background:#f7f9fc;color:#667085}
+.jd-steps small{color:#667085;font-size:12.5px}
+.jd-steps .talent-pick,.jd-steps li>a{margin-top:6px}.jd-steps .talent-pick button{flex:1 1 auto}
+.jd-steps li>a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;border:1px solid #0b3d91!important;border-radius:8px!important;color:#0b3d91;font-size:13px;font-weight:700;text-decoration:none}
 .jd-sheet{display:grid;gap:12px}
 .jd-sheet-status,.jd-sheet-reopen{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:8px!important;font-size:13px}
 .jd-sheet-status i,.jd-sheet-reopen i{margin-top:2px}
@@ -572,7 +635,6 @@
 .jd-sheet-log li{font-size:12.5px;color:#344054}
 .jd-sheet-log li small{display:block;color:#667085}
 .jd-sheet-log li em{display:block;color:#175cd3;font-style:normal}
-@media(min-width:1101px){.jd-panel{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
 </style>
 <script>
 document.querySelectorAll('[data-talent-member]').forEach(card => {
@@ -585,4 +647,5 @@ document.querySelectorAll('[data-talent-member]').forEach(card => {
     inputs.forEach(input => input.addEventListener('input', update));
 });
 </script>
+<script src="{{ asset('js/judge-score-bar.js').'?v='.filemtime(public_path('js/judge-score-bar.js')) }}" defer></script>
 @endsection

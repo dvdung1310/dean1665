@@ -17,7 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\RequireStaffOtp::class,
         );
         $middleware->redirectGuestsTo(fn (\Illuminate\Http\Request $request) => route(
-            $request->routeIs('judge.*') ? 'judge.login' : 'login'
+            match (true) {
+                $request->routeIs('judge.*') => 'judge.login',
+                $request->routeIs('portal.*') => 'portal.login',
+                default => 'login',
+            }
         ));
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,

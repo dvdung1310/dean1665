@@ -4,7 +4,7 @@ namespace App\Services\Reports;
 
 use App\Models\{Competition, ProjectReview};
 use App\Services\CompetitionTableManager;
-use App\Support\ProjectMembers;
+use App\Support\{ProjectMembers, ProjectSheetGroups};
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -15,14 +15,14 @@ use PhpOffice\PhpSpreadsheet\Style\{Alignment, Border, Fill};
 use PhpOffice\PhpSpreadsheet\Worksheet\{PageSetup, Worksheet};
 
 /**
- * Báo cáo 01 – Danh sách hồ sơ đăng ký / tiếp nhận.
+ * Báo cáo 01 – Danh sách hồ sơ đăng ký/tiếp nhận.
  *
  * Bản tổng hợp chỉ có thông tin hồ sơ; bản nội bộ (được phân quyền) thêm thông tin cá nhân chi tiết
  * của trưởng nhóm, thành viên, người hướng dẫn và cán bộ nộp bài.
  */
 class RegistrationReport
 {
-    public const TITLE = 'DANH SÁCH HỒ SƠ ĐĂNG KÝ / TIẾP NHẬN';
+    public const TITLE = 'DANH SÁCH HỒ SƠ ĐĂNG KÝ/TIẾP NHẬN';
 
     private const HEADER_ROW = 5;
 
@@ -50,13 +50,17 @@ class RegistrationReport
         $sheet = $book->getActiveSheet()->setTitle('Danh sách hồ sơ');
         $this->fillList($sheet, $competition, $rows, $internal, $filterNote);
         $this->fillSummary($book->createSheet()->setTitle('Thống kê'), $competition, $rows);
+        foreach (ProjectSheetGroups::for($competition, $rows) as $group) {
+            $groupRows = $group['projects']->map(fn ($item, $index) => ['no' => $index + 1] + $item);
+            $this->fillList($book->createSheet()->setTitle($group['tab']), $competition, $groupRows, $internal, $filterNote, $group['label']);
+        }
         $book->setActiveSheetIndex(0);
 
         return $book;
     }
 
-    /** Gom dữ liệu hiển thị cho từng hồ sơ. */
-    private function rows(Competition $competition, Collection $projects): Collection
+    /** Gom dữ liệu hiển thị cho từng hồ sơ; trang Quản lý dự án cũng dùng cho các cột bổ sung. */
+    public function rows(Competition $competition, Collection $projects): Collection
     {
         $ids = $projects->pluck('id');
         $categories = $competition->categories()->pluck('name', 'id');
@@ -78,8 +82,11 @@ class RegistrationReport
 
             return [
                 'no' => $index + 1,
+                'id' => $project->id,
                 'code' => $project->code,
                 'title' => $project->title,
+                'category_id' => $project->category_id,
+                'audience_id' => $project->audience_id,
                 'audience' => $audiences[$project->audience_id] ?? '',
                 'category' => $categories[$project->category_id] ?? '',
                 'institution' => $data['institution']['name'] ?? ($leader['school'] ?? ''),
@@ -136,13 +143,14 @@ class RegistrationReport
         return $supplements ? 'Lần '.($supplements + 1).' (bổ sung lần '.$supplements.')' : 'Lần 1 (bản gốc)';
     }
 
-    private function fillList(Worksheet $sheet, Competition $competition, Collection $rows, bool $internal, string $filterNote): void
+    private function fillList(Worksheet $sheet, Competition $competition, Collection $rows, bool $internal, string $filterNote, string $groupLabel = ''): void
     {
         $columns = $internal ? [...self::BASE_COLUMNS, ...self::PRIVATE_COLUMNS] : self::BASE_COLUMNS;
         $last = Coordinate::stringFromColumnIndex(count($columns));
         $baseLast = Coordinate::stringFromColumnIndex(count(self::BASE_COLUMNS));
 
-        $sheet->mergeCells("A1:{$last}1")->setCellValue('A1', self::TITLE);
+        $sheet->mergeCells("A1:{$last}1");
+        $sheet->setCellValueExplicit('A1', self::TITLE.($groupLabel !== '' ? ' – '.$groupLabel : ''), DataType::TYPE_STRING);
         $sheet->mergeCells("A2:{$last}2");
         $sheet->setCellValueExplicit('A2', $competition->name, DataType::TYPE_STRING);
         $sheet->mergeCells("A3:{$last}3");

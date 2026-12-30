@@ -38,10 +38,10 @@ class SubmissionAssistantController extends Controller
         $guide = [
             'about' => 'Đề án 1665 là Đề án “Hỗ trợ học sinh, sinh viên khởi nghiệp đến năm 2025”, được phê duyệt theo Quyết định 1665/QĐ-TTg. Bạn có thể theo dõi cuộc thi đang nhận hồ sơ trên trang Nộp bài. Điều kiện, thời hạn và hồ sơ cụ thể phụ thuộc từng cuộc thi.',
             'deadline' => $deadlines,
-            'submit' => "1. Mở trang Nộp bài và chọn cuộc thi đang nhận hồ sơ.\n2. Điền thông tin người đại diện rồi bấm Tiếp theo.\n3. Điền thông tin đội thi và dự án. Chọn tỉnh thành hoặc trường nếu biểu mẫu yêu cầu.\n4. Có thể bấm Nháp để lưu trước. Khi đã điền đủ thông tin và tải tệp, bấm Nộp chính thức.",
-            'files' => 'Hồ sơ cần ảnh đội thi và ít nhất một tài liệu. Có thể thêm tối đa 10 ảnh dự án và 15 tài liệu. Công văn nếu đính kèm cần là PDF hoặc Word (.doc, .docx). Chọn tệp, bấm Tải lên, chờ hoàn tất và dùng biểu tượng thùng rác để bỏ tệp nếu chọn nhầm.',
-            'edit' => 'Đăng nhập Tài khoản dự thi bằng email của người đại diện. Trong Dự án đã nộp, chọn Sửa dự án khi cuộc thi còn hạn, cập nhật hồ sơ rồi bấm Lưu thay đổi.',
-            'login' => 'Mở Tài khoản dự thi để đăng nhập bằng email người đại diện và xem danh sách dự án đã nộp. Nếu không truy cập được, liên hệ ban quản trị qua trang Liên hệ. Vui lòng không gửi mật khẩu trong chat.',
+            'submit' => "1. Mở trang Nộp bài và chọn cuộc thi đang nhận hồ sơ.\n2. Đăng nhập tài khoản cán bộ nộp bài, hoặc đăng ký nếu chưa có và ban tổ chức đang mở đăng ký. Nếu tài khoản chưa có công văn cử dự thi, nộp công văn (PDF) trước.\n3. Điền thông tin đội thi và dự án. Chọn tỉnh thành hoặc trường nếu biểu mẫu yêu cầu.\n4. Có thể bấm Nháp để lưu trước. Khi đã điền đủ thông tin và tải tệp, bấm Nộp chính thức.",
+            'files' => 'Hồ sơ cần ảnh đội thi và ít nhất một tài liệu. Có thể thêm tối đa 10 ảnh dự án và 15 tài liệu. Công văn cử dự thi là một tệp PDF, tối đa 50 MB, nộp một lần khi đăng ký hoặc sau khi đăng nhập. Chọn tệp, bấm Tải lên, chờ hoàn tất và dùng biểu tượng thùng rác để bỏ tệp nếu chọn nhầm.',
+            'edit' => 'Đăng nhập Tài khoản dự thi bằng email của cán bộ nộp bài. Trong Dự án đã nộp, chọn Sửa dự án khi cuộc thi còn hạn, cập nhật hồ sơ rồi bấm Lưu thay đổi.',
+            'login' => 'Mở Tài khoản dự thi để đăng nhập bằng email cán bộ nộp bài và xem danh sách dự án đã nộp. Chưa có tài khoản thì đăng ký khi trang đăng ký đang mở, hoặc nhận tài khoản do ban quản trị cấp. Quên mật khẩu thì bấm Quên mật khẩu ở trang đăng nhập để nhận mã OTP qua email. Nếu không truy cập được, liên hệ ban quản trị qua trang Liên hệ. Vui lòng không gửi mật khẩu trong chat.',
             'contact' => 'Bạn có thể gửi câu hỏi cho ban quản trị qua trang Liên hệ. Hãy nêu tên cuộc thi và bước đang gặp vướng mắc.',
         ];
 

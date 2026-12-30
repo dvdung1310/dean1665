@@ -155,6 +155,7 @@ class ScoreSheetTest extends TestCase
 
     public function test_final_round_judge_scores_with_final_criteria_separately_from_semifinal(): void
     {
+        config(['judging.final_project_scoring' => true]); // phiếu dự án Vòng chung kết mặc định đang tạm ẩn
         $rounds = $this->tables->table($this->competition, 'rounds');
         $scores = $this->tables->table($this->competition, 'scores');
         $final = (int) DB::table($rounds)->where('name', 'Vòng chung kết')->value('id');
@@ -175,7 +176,8 @@ class ScoreSheetTest extends TestCase
         $this->get(route('judge.projects'))->assertOk()->assertSee('Dự án phiếu')->assertDontSee('<nav class="judge-stage-tabs"', false); // chỉ chấm chung kết: không hiện tab
         $this->get(route('judge.projects', ['vong' => 'ban-ket']))->assertOk()->assertSee('Dự án phiếu')->assertSee('Vòng chung kết');
         $show = route('judge.show', [$this->competition, $this->project, 'vong' => 'chung-ket']);
-        $this->get($show)->assertOk()->assertSee('Vòng chung kết')->assertSee('Thuyết trình chung kết')->assertDontSee('Sáng tạo');
+        $this->get($show)->assertOk()->assertSee('Vòng chung kết')->assertSee('Thuyết trình chung kết')->assertDontSee('Sáng tạo')
+            ->assertSee('Điểm trung bình Vòng bán kết')->assertSee('Dự án chưa có phiếu bán kết đã nộp');
         $this->get(route('judge.show', [$this->competition, $this->project, 'vong' => 'ban-ket']))->assertForbidden();
 
         $score = route('judge.score', [$this->competition, $this->project]);
@@ -190,6 +192,10 @@ class ScoreSheetTest extends TestCase
         $this->actingAs($this->judge)->get(route('judge.show', [$this->competition, $this->project]))->assertOk()->assertSee('Phiếu chung kết')->assertSee('Sáng tạo');
         $this->post($score, ['round_id' => $this->round, 'action' => 'submit', 'criteria_scores' => [self::C1 => 7, self::C2 => 8]])->assertSessionHasNoErrors();
         $this->post($score, ['round_id' => $final, 'action' => 'draft', 'criteria_scores' => [$f1 => 30]])->assertSessionHasNoErrors();
+        // Trên phiếu chung kết có điểm trung bình bán kết (15 và 12 → 13,5), không lẫn điểm chung kết.
+        DB::table($scores)->insert(['project_id' => $this->project, 'judge_id' => $finalJudge, 'round_id' => $this->round, 'total_score' => 12, 'created_at' => now(), 'updated_at' => now()]);
+        $this->get($show)->assertOk()->assertSeeInOrder(['Điểm trung bình Vòng bán kết', 'Trung bình 2 phiếu', '13,50', 'Thuyết trình chung kết']);
+        $this->get(route('judge.show', [$this->competition, $this->project, 'vong' => 'ban-ket']))->assertOk()->assertDontSee('Điểm trung bình Vòng bán kết');
         $this->assertSame(['submitted', 'draft'], ScoreSheet::where('judge_id', $this->judgeId)->orderBy('round_id')->pluck('status')->all());
 
         // Ban Tổ chức xem điểm chung kết riêng và mở lại phiếu chung kết.

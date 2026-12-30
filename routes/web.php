@@ -31,8 +31,14 @@ Route::post('/tro-ly/hoi', \App\Http\Controllers\SubmissionAssistantController::
 Route::post('/nop-bai/tai-file',[\App\Http\Controllers\TemporaryUploadController::class,'chunk'])->name('submissions.upload');
 Route::get('/nop-bai/{competition:slug}',[SubmissionController::class,'create'])->name('submissions.create');
 Route::post('/nop-bai/{competition:slug}',[SubmissionController::class,'store'])->middleware('throttle:5,1')->name('submissions.store');
-Route::middleware('guest:submitter')->group(function(){Route::get('/tai-khoan-du-thi/dang-nhap',[SubmitterPortalController::class,'login'])->name('portal.login');Route::post('/tai-khoan-du-thi/dang-nhap',[SubmitterPortalController::class,'authenticate']);Route::get('/tai-khoan-du-thi/dang-ky',[\App\Http\Controllers\SubmitterRegistrationController::class,'create'])->name('portal.register');Route::post('/tai-khoan-du-thi/dang-ky',[\App\Http\Controllers\SubmitterRegistrationController::class,'store'])->middleware('throttle:5,1');});
-Route::prefix('tai-khoan-du-thi')->name('portal.')->middleware('auth:submitter')->group(function(){Route::get('/',[SubmitterPortalController::class,'index'])->name('projects');Route::get('/thong-tin-can-bo',[\App\Http\Controllers\SubmitterProfileController::class,'edit'])->name('profile');Route::put('/thong-tin-can-bo',[\App\Http\Controllers\SubmitterProfileController::class,'update'])->name('profile.update');Route::get('/thong-tin-can-bo/cong-van',[\App\Http\Controllers\SubmitterProfileController::class,'letter'])->name('profile.letter');Route::get('/{competition}/{project}',[SubmitterPortalController::class,'show'])->name('show');Route::put('/{competition}/{project}/cong-van',[\App\Http\Controllers\RegistrationLetterController::class,'updateForSubmitter'])->name('registration-letter.update');Route::post('/dang-xuat',[SubmitterPortalController::class,'logout'])->name('logout');});
+Route::middleware('guest:submitter')->group(function(){Route::get('/tai-khoan-du-thi/dang-nhap',[SubmitterPortalController::class,'login'])->name('portal.login');Route::post('/tai-khoan-du-thi/dang-nhap',[SubmitterPortalController::class,'authenticate']);Route::get('/tai-khoan-du-thi/dang-ky',[\App\Http\Controllers\SubmitterRegistrationController::class,'create'])->name('portal.register');Route::post('/tai-khoan-du-thi/dang-ky',[\App\Http\Controllers\SubmitterRegistrationController::class,'store'])->middleware('throttle:5,1');
+    // Quên mật khẩu: gửi mã OTP qua email rồi đặt mật khẩu mới.
+    Route::get('/tai-khoan-du-thi/quen-mat-khau',[\App\Http\Controllers\SubmitterPasswordResetController::class,'requestForm'])->name('portal.password.request');
+    Route::post('/tai-khoan-du-thi/quen-mat-khau',[\App\Http\Controllers\SubmitterPasswordResetController::class,'send'])->middleware('throttle:5,1')->block(60,15);
+    Route::get('/tai-khoan-du-thi/dat-lai-mat-khau',[\App\Http\Controllers\SubmitterPasswordResetController::class,'resetForm'])->block(60,15)->name('portal.password.reset');
+    Route::post('/tai-khoan-du-thi/dat-lai-mat-khau',[\App\Http\Controllers\SubmitterPasswordResetController::class,'reset'])->middleware('throttle:10,1')->block(60,15);
+});
+Route::prefix('tai-khoan-du-thi')->name('portal.')->middleware('auth:submitter')->group(function(){Route::get('/',[SubmitterPortalController::class,'index'])->name('projects');Route::get('/nop-cong-van',[\App\Http\Controllers\SubmitterProfileController::class,'letterForm'])->name('letter');Route::put('/nop-cong-van',[\App\Http\Controllers\SubmitterProfileController::class,'storeLetter'])->name('letter.store');Route::get('/thong-tin-can-bo',[\App\Http\Controllers\SubmitterProfileController::class,'edit'])->name('profile');Route::put('/thong-tin-can-bo',[\App\Http\Controllers\SubmitterProfileController::class,'update'])->name('profile.update');Route::get('/thong-tin-can-bo/cong-van',[\App\Http\Controllers\SubmitterProfileController::class,'letter'])->name('profile.letter');Route::get('/{competition}/{project}',[SubmitterPortalController::class,'show'])->name('show');Route::put('/{competition}/{project}/cong-van',[\App\Http\Controllers\RegistrationLetterController::class,'updateForSubmitter'])->name('registration-letter.update');Route::post('/dang-xuat',[SubmitterPortalController::class,'logout'])->name('logout');});
 Route::middleware('guest')->group(function () {
     Route::get('/dang-nhap', [AuthController::class, 'create'])->name('login');
     Route::post('/dang-nhap', [AuthController::class, 'store'])->middleware('throttle:8,1')->block(15, 15);
@@ -62,6 +68,7 @@ Route::prefix('cham-thi')->name('judge.')->middleware(['auth','judge'])->group(f
     Route::get('/{competition:slug}/{project}',[\App\Http\Controllers\JudgePortalController::class,'show'])->name('show');
     Route::get('/{competition:slug}/{project}/tep/{document}',[\App\Http\Controllers\JudgePortalController::class,'media'])->whereNumber('document')->name('media');
     Route::post('/{competition:slug}/{project}/diem',[\App\Http\Controllers\JudgePortalController::class,'score'])->name('score');
+    Route::put('/{competition:slug}/{project}/talent-pool',[\App\Http\Controllers\JudgePortalController::class,'pickTalent'])->name('talent-pick');
     Route::post('/{competition:slug}/{project}/cham-ca-nhan',[\App\Http\Controllers\JudgePortalController::class,'scoreMembers'])->name('score-members');
     Route::post('/{competition:slug}/{project}/mo-lai-phieu',[\App\Http\Controllers\JudgePortalController::class,'reopen'])->name('reopen');
     Route::post('/{competition:slug}/{project}/phan-tich', [\App\Http\Controllers\JudgePortalController::class, 'analyze'])
@@ -109,7 +116,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(func
     });
     Route::get('users', [UserController::class, 'index'])->middleware('permission:accounts.users.manage,accounts.manage')->name('users.index');
     Route::resource('users', UserController::class)->except(['index','show'])->middleware('permission:accounts.manage');
-    Route::resource('submitters', AdminSubmitterController::class)->only(['index','edit','update','destroy'])->middleware('permission:accounts.submitters.manage,accounts.manage');
+    Route::middleware('permission:accounts.submitters.manage,accounts.manage')->group(function () {
+        Route::get('submitters/import/template', [AdminSubmitterController::class, 'template'])->name('submitters.import.template');
+        Route::post('submitters/import', [AdminSubmitterController::class, 'import'])->name('submitters.import');
+        Route::get('submitters/{submitter}/cong-van', [AdminSubmitterController::class, 'letter'])->name('submitters.letter');
+        Route::resource('submitters', AdminSubmitterController::class);
+    });
     Route::resource('judge-accounts', JudgeAccountController::class)->except('show')->middleware('permission:accounts.judges.manage,accounts.manage');
     Route::resource('roles', RoleController::class)->except('show')->middleware('permission:accounts.permissions.manage,accounts.manage,news.permissions.manage');
     Route::get('competitions/{competition}/statistics', \App\Http\Controllers\Admin\CompetitionStatisticsController::class)->middleware('permission:competition.statistics,submissions.projects.view,submissions.rounds.manage,submissions.scores.view')->name('competitions.statistics');
@@ -127,6 +139,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth','admin'])->group(func
     Route::get('competitions/{competition}', [CompetitionController::class,'show'])->middleware('permission:competition.configuration,submissions.projects.view,submissions.rounds.manage,submissions.scores.view')->name('competitions.show');
     Route::delete('competitions/{competition}', [CompetitionController::class, 'destroy'])->middleware('permission:submissions.rounds.manage')->name('competitions.destroy');
     Route::get('competitions/{competition}/projects-export', [CompetitionController::class,'exportProjects'])->middleware('permission:competition.projects,submissions.projects.export')->name('competitions.projects.export');
+    Route::get('competitions/{competition}/projects-export/theo-bo-loc', [CompetitionController::class,'exportFiltered'])->middleware('permission:competition.projects,submissions.projects.export')->name('competitions.projects.export-filtered');
     Route::get('competitions/{competition}/reports/ho-so-dang-ky', [CompetitionController::class,'exportRegistrations'])->middleware('permission:competition.projects,submissions.projects.export')->name('competitions.reports.registrations');
     Route::get('competitions/{competition}/reports/tham-dinh-hop-le', [\App\Http\Controllers\Admin\ProjectReviewController::class,'export'])->middleware('permission:competition.reviews,submissions.projects.export')->name('competitions.reports.eligibility');
     // Mỗi báo cáo tự kiểm tra quyền riêng trong controller.

@@ -21,7 +21,7 @@
 </div>
 <section class="rs-card">
     @if($canRegistrations)
-        <div class="rp-item"><span class="rp-number">01</span><div class="rp-text"><b>Danh sách hồ sơ đăng ký / tiếp nhận</b><span>Muốn lọc trước khi xuất, dùng nút Xuất Excel ở Quản lý dự án.</span></div>
+        <div class="rp-item"><span class="rp-number">01</span><div class="rp-text"><b>Danh sách hồ sơ đăng ký/tiếp nhận</b><span>Muốn lọc trước khi xuất, dùng nút Xuất Excel ở Quản lý dự án.</span></div>
             <a class="rs-btn excel" href="{{ route('admin.competitions.reports.registrations', $competition) }}"><i class="fa-regular fa-file-excel"></i> Excel</a></div>
     @endif
     @if($canEligibility)

@@ -53,12 +53,12 @@ class RegistrationReportTest extends TestCase
         $staff = User::factory()->create();
         $staff->roles()->attach(Role::create(['name' => 'Dự án', 'slug' => 'du-an', 'permissions' => ['competition.'.$this->competition->id.'.projects']]));
         $this->actingAs($staff)->get(route('admin.competitions.projects.index', $this->competition))->assertOk()
-            ->assertSee('01. Danh sách hồ sơ đăng ký / tiếp nhận')->assertDontSee('bản nội bộ');
+            ->assertSee('01. Danh sách hồ sơ đăng ký/tiếp nhận')->assertDontSee('bản nội bộ');
         $this->get(route('admin.competitions.reports.registrations', [$this->competition, 'ban' => 'noi-bo']))->assertForbidden();
 
         $summary = $this->download(route('admin.competitions.reports.registrations', $this->competition));
         $sheet = $summary->getSheet(0);
-        $this->assertSame('DANH SÁCH HỒ SƠ ĐĂNG KÝ / TIẾP NHẬN', $sheet->getCell('A1')->getValue());
+        $this->assertSame('DANH SÁCH HỒ SƠ ĐĂNG KÝ/TIẾP NHẬN', $sheet->getCell('A1')->getValue());
         $this->assertSame('M', $sheet->getHighestDataColumn());
         $this->assertSame(7, $sheet->getHighestDataRow());
         $this->assertSame(['Mã hồ sơ', 'Tên dự án', 'Khối / đối tượng', 'Lĩnh vực', 'Đơn vị đăng ký dự thi', 'Đơn vị cử dự án', 'Trưởng nhóm', 'Số thành viên', 'Người hướng dẫn', 'Ngày/giờ nộp', 'Tình trạng hồ sơ', 'Phiên bản nộp'],
@@ -72,6 +72,11 @@ class RegistrationReportTest extends TestCase
         $this->assertSame(['Nháp – chưa nộp', '—'], [$sheet->getCell('L6')->getValue(), $sheet->getCell('M6')->getValue()]);
         $this->assertStringNotContainsString('leader@example.com', $this->allText($summary));
         $this->assertSame('Thống kê', $summary->getSheet(1)->getTitle());
+        $this->assertSame(['Danh sách hồ sơ', 'Thống kê', 'LV1. Kỹ thuật', 'LV2. (Chưa chọn)', 'ĐT1. THPT', 'ĐT2. (Chưa chọn)'], $summary->getSheetNames());
+        $group = $summary->getSheetByName('LV1. Kỹ thuật');
+        $this->assertSame([6, 1, 'DA-01'], [$group->getHighestDataRow(), $group->getCell('A6')->getValue(), $group->getCell('B6')->getValue()]);
+        $this->assertStringContainsString('Lĩnh vực: Kỹ thuật', $group->getCell('A1')->getValue());
+        $this->assertSame('DA-02', $summary->getSheetByName('ĐT2. (Chưa chọn)')->getCell('B6')->getValue());
 
         // Quản trị viên tải bản nội bộ có thông tin cá nhân.
         $this->actingAs(User::factory()->create(['is_admin' => true]));
@@ -84,6 +89,50 @@ class RegistrationReportTest extends TestCase
         $this->assertStringContainsString('2. Thành viên D – — – — – Lập trình', $sheet->getCell('R6')->getValue());
         $this->assertSame('1. Thầy C – THPT Chu Văn An – Hướng dẫn chính', $sheet->getCell('S6')->getValue());
         $this->assertSame(['Cán bộ B', 'Phó hiệu trưởng, THPT Chu Văn An', '0911', 'canbo@example.com'], $sheet->rangeToArray('T6:W6')[0]);
+    }
+
+    public function test_filtered_export_uses_page_filters_order_and_visible_columns(): void
+    {
+        $category = CompetitionCategory::create(['competition_id' => $this->competition->id, 'name' => 'Kỹ thuật', 'sort_order' => 1]);
+        $projects = $this->tables->table($this->competition, 'projects');
+        $round = DB::table($this->tables->table($this->competition, 'rounds'))->where('name', 'Vòng bán kết')->value('id');
+        $officer = User::factory()->create();
+        $add = fn (string $code, string $title, string $status = 'submitted') => DB::table($projects)->insertGetId([
+            'code' => $code, 'title' => $title, 'category_id' => $category->id, 'status' => $status, 'submitted_by' => $officer->id,
+            'current_round_id' => $round, 'submitted_at' => '2027-03-02 08:15:00',
+            'data' => json_encode(['institution' => ['name' => 'THPT Chu Văn An'], 'province' => ['name' => 'Sở Hà Nội'], 'leader' => ['name' => 'Trưởng nhóm A'],
+                'mentors' => [['name' => 'Thầy C'], ['name' => 'Cô D']], 'officer' => ['name' => 'Cán bộ B']]),
+        ]);
+        $low = $add('DA-01', '=1+1');
+        $high = $add('DA-02', 'Điểm cao');
+        $add('DA-03', 'Hồ sơ nháp', 'draft');
+        $judge = DB::table($this->tables->table($this->competition, 'judges'))->insertGetId(['name' => 'Giám khảo A', 'year' => 2027]);
+        foreach ([$low => 40, $high => 90.5] as $id => $score) {
+            DB::table($this->tables->table($this->competition, 'scores'))->insert(['project_id' => $id, 'judge_id' => $judge, 'round_id' => $round, 'total_score' => $score]);
+        }
+        $filters = ['competition' => $this->competition, 'status' => 'submitted', 'sort' => 'score_desc'];
+        $url = fn (array $extra = []) => route('admin.competitions.projects.export-filtered', $filters + $extra);
+
+        $user = User::factory()->create();
+        $this->actingAs($user)->get($url())->assertForbidden();
+        $user->roles()->attach(Role::create(['name' => 'Dự án', 'slug' => 'du-an', 'permissions' => ['competition.'.$this->competition->id.'.projects']]));
+        $this->actingAs($user->fresh())->get(route('admin.competitions.projects.index', $filters))->assertOk()
+            ->assertSee('Xuất theo bộ lọc')->assertSee($url())
+            ->assertSee('<td data-col="leader">Trưởng nhóm A</td>', false)->assertSee('<td data-col="state">Đã nộp – chờ tiếp nhận</td>', false);
+
+        // Cột theo thứ tự trên trang, Tiêu đề luôn có, khóa lạ bị bỏ qua.
+        $book = $this->download($url(['cols' => 'score,submitted,mentors,leader,code,round,province,manager,action,secret']));
+        $sheet = $book->getSheet(0);
+        $this->assertSame(['STT', 'Mã hồ sơ', 'Tiêu đề', 'Tỉnh/Thành phố', 'Trưởng nhóm', 'Người hướng dẫn', 'Các vòng thi', 'TK quản lý', 'Thời gian nộp', 'Điểm'], $sheet->rangeToArray('A5:J5')[0]);
+        $this->assertSame(['J', 7], [$sheet->getHighestDataColumn(), $sheet->getHighestDataRow()]);
+        $this->assertSame([1, 'DA-02', 'Điểm cao', 'Sở Hà Nội', 'Trưởng nhóm A', "Thầy C\nCô D", 'Vòng bán kết', $officer->id."\nCán bộ B"], array_slice($sheet->rangeToArray('A6:J6', null, false, false)[0], 0, 8));
+        $this->assertSame(['02/03/2027 08:15', '90.5'], [$sheet->getCell('I6')->getFormattedValue(), $sheet->getCell('J6')->getFormattedValue()]);
+        $this->assertSame(['=1+1', 's'], [$sheet->getCell('C7')->getValue(), $sheet->getCell('C7')->getDataType()]);
+        $this->assertStringContainsString('Trạng thái: Nộp chính thức', $sheet->getCell('A3')->getValue());
+        $this->assertSame(['Theo bộ lọc', 'LV1. Kỹ thuật', 'ĐT1. (Chưa chọn)'], $book->getSheetNames());
+
+        // Bỏ tích hết: chỉ còn Tiêu đề.
+        $this->assertSame('B', $this->download($url(['cols' => 'title']))->getSheet(0)->getHighestDataColumn());
     }
 
     public function test_role_can_be_granted_internal_export_per_competition(): void

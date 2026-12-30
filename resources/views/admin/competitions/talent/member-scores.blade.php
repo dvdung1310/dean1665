@@ -31,7 +31,7 @@
 <div class="competition-project-head">
     <div>
         <h1>{{ $competition->name }}</h1>
-        <p>Điểm cá nhân của mọi thành viên thuộc các dự án Vòng chung kết. Điểm mỗi tiêu chí là trung bình các giám khảo đã chấm thành viên đó.</p>
+        <p>Điểm cá nhân của mọi thành viên thuộc các dự án Vòng chung kết <a href="{{ route('admin.competitions.talent.index', [$competition, 'muc' => \App\Http\Controllers\Admin\TalentPoolController::PROJECTS]) }}">được giám khảo chọn vào Talent Pool</a>. Điểm mỗi tiêu chí là trung bình các giám khảo đã chấm thành viên đó.</p>
     </div>
     <a href="{{ route('admin.competitions.reports.index', $competition) }}"><i class="fa-solid fa-file-export"></i> Báo cáo & xuất file</a>
 </div>
@@ -54,7 +54,7 @@
     </form>
 
     <div class="tm-stats">
-        <span>Dự án Chung kết: <b>{{ $projectRows->count() }}</b>@if($projectRows->count() !== $finalistCount)/{{ $finalistCount }}@endif</span>
+        <span>Dự án Talent Pool: <b>{{ $projectRows->count() }}</b>@if($projectRows->count() !== $finalistCount)/{{ $finalistCount }}@endif</span>
         <span>Thành viên: <b>{{ $memberCount }}</b></span>
         <span>Đã có điểm: <b>{{ $scoredCount }}</b></span>
         <span>Đủ điều kiện đề xuất: <b>{{ $eligibleCount }}</b></span>
@@ -62,7 +62,7 @@
     </div>
 
     @if($projectRows->isEmpty())
-        <p class="rs-empty">Không có thành viên dự án Chung kết phù hợp bộ lọc.</p>
+        <p class="rs-empty">{{ $finalistCount ? 'Không có thành viên phù hợp bộ lọc.' : 'Chưa có dự án nào được giám khảo chọn vào Talent Pool.' }}</p>
     @else
     <div class="rs-table-wrap"><table class="tm-table">
         <thead><tr>
@@ -91,7 +91,7 @@
                     <td><div class="tm-judges">
                         @forelse($member->judges as $judge)
                             @if($judge->total === null)
-                                <span>{{ $judge->name }}: chưa chấm</span>
+                                <span>{{ $judge->name }}: {{ $judge->choice === null ? 'chưa chọn dự án' : ($judge->choice ? 'chưa chấm' : 'không chọn dự án') }}</span>
                             @else
                                 <span class="{{ $judge->agree ? 'agree' : 'done' }}">{{ $judge->name }}: <b>{{ $fmt($judge->total) }}</b>{{ $judge->agree ? ' ✓' : '' }}</span>
                             @endif

@@ -193,6 +193,10 @@ class CompetitionReportsTest extends TestCase
         // Chỉ thí sinh của dự án vào Chung kết mới được tìm và đề xuất.
         $this->get(route('admin.competitions.talent.index', [$this->competition, 'q' => 'ánh sáng']))->assertOk()->assertDontSee('Nguyễn Văn Tài');
         CompetitionResult::create(['competition_id' => $this->competition->id, 'project_id' => $this->projects[0], 'final_status' => 'approved']);
+        $this->get(route('admin.competitions.talent.index', [$this->competition, 'q' => 'ánh sáng']))->assertOk()->assertDontSee('Nguyễn Văn Tài');
+        $judge = DB::table($this->table('judges'))->value('id');
+        DB::table($this->table('final_judge'))->insert(['project_id' => $this->projects[0], 'judge_id' => $judge]);
+        \App\Models\TalentProjectPick::create(['competition_id' => $this->competition->id, 'project_id' => $this->projects[0], 'judge_id' => $judge]);
         $this->get(route('admin.competitions.talent.index', [$this->competition, 'q' => 'ánh sáng']))->assertOk()->assertSee('Nguyễn Văn Tài');
         $this->post(route('admin.competitions.talent.store', $this->competition), ['member_id' => $outsider])->assertStatus(422);
         $criteria = collect(range(1, 5))->map(fn ($i) => ['name' => 'Tiêu chí '.$i, 'max' => 20, 'indicators' => $i === 1 ? 'Chủ động đề xuất giải pháp mới' : ''])->all();

@@ -6,14 +6,14 @@ use Carbon\Carbon;
 
 /**
  * Thành viên đội thi: tối đa 05 người, gồm trưởng nhóm và tối đa 04 thành viên.
- * Thông tin bổ sung (ngày sinh, trường/lớp/ngành, vai trò, phần việc) lưu trong cột JSON `data`.
+ * Thông tin bổ sung (ngày sinh, trường/lớp/ngành, vai trò) lưu trong cột JSON `data`.
  */
 class ProjectMembers
 {
     public const TEAM_MAX = 5;
     public const MAX_MEMBERS = self::TEAM_MAX - 1;
-    public const FIELDS = ['name', 'birth_date', 'school', 'class', 'team_role', 'task', 'phone', 'email'];
-    public const LEADER_FIELDS = ['name', 'birth_date', 'school', 'class', 'phone', 'email', 'task'];
+    public const FIELDS = ['name', 'birth_date', 'school', 'class', 'team_role', 'phone', 'email'];
+    public const LEADER_FIELDS = ['name', 'birth_date', 'school', 'class', 'phone', 'email'];
 
     /** Quy tắc cho danh sách thành viên dạng members[i][field]. $strict = nộp chính thức. */
     public static function rules(bool $strict = true, string $key = 'members'): array
@@ -28,7 +28,6 @@ class ProjectMembers
             "$key.*.school" => ['nullable', 'string', 'max:200'],
             "$key.*.class" => [$need, 'string', 'max:200'],
             "$key.*.team_role" => [$need, 'string', 'max:150'],
-            "$key.*.task" => [$need, 'string', 'max:1000'],
             "$key.*.phone" => ['nullable', 'string', 'max:30'],
             "$key.*.email" => ['nullable', 'email', 'max:190'],
         ];
@@ -43,11 +42,8 @@ class ProjectMembers
             "$key.*.birth_date.before" => 'Ngày sinh phải trước ngày hôm nay.',
             "$key.*.class.required" => 'Vui lòng nhập sinh viên năm thứ/lớp của thành viên.',
             "$key.*.team_role.required" => 'Vui lòng nhập vai trò của thành viên.',
-            "$key.*.task.required" => 'Vui lòng nhập phần việc trực tiếp thực hiện của thành viên.',
             'leader_birth_date.required' => 'Vui lòng nhập ngày sinh của trưởng nhóm.',
-            'leader_task.required' => 'Vui lòng nhập phần việc trực tiếp thực hiện của trưởng nhóm.',
             'leader.birth_date.required_with' => 'Vui lòng nhập ngày sinh của trưởng nhóm.',
-            'leader.task.required_with' => 'Vui lòng nhập phần việc trực tiếp thực hiện của trưởng nhóm.',
         ];
     }
 
@@ -68,7 +64,6 @@ class ProjectMembers
             'class' => $member['class'] ?? null,
             'birth_date' => $member['birth_date'] ?? null,
             'team_role' => $member['team_role'] ?? null,
-            'task' => $member['task'] ?? null,
         ];
     }
 
@@ -80,7 +75,6 @@ class ProjectMembers
             'class' => $leader['class'] ?? null,
             'birth_date' => $leader['birth_date'] ?? null,
             'team_role' => 'Trưởng nhóm',
-            'task' => $leader['task'] ?? null,
         ];
     }
 
@@ -92,7 +86,7 @@ class ProjectMembers
         return [
             'name' => $member->name, 'phone' => $member->phone, 'email' => $member->email,
             'school' => $data['school'] ?? '', 'class' => $data['class'] ?? '', 'birth_date' => $data['birth_date'] ?? '',
-            'team_role' => $data['team_role'] ?? '', 'task' => $data['task'] ?? '',
+            'team_role' => $data['team_role'] ?? '',
         ];
     }
 

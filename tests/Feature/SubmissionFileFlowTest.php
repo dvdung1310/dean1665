@@ -51,7 +51,7 @@ class SubmissionFileFlowTest extends TestCase
         $this->post(route('submissions.store',$competition),[
             'status'=>'submitted',
             'leader_name'=>'Học sinh B','leader_school'=>'Trường B','leader_phone'=>'0987654321',
-            'leader_email'=>'b@example.com','leader_class'=>'12A','leader_birth_date'=>'2008-05-01','leader_task'=>'Điều phối nhóm','project_title'=>'Dự án',
+            'leader_email'=>'b@example.com','leader_class'=>'12A','leader_birth_date'=>'2008-05-01','project_title'=>'Dự án',
             'idea'=>'Ý tưởng','description'=>'Mô tả','category_id'=>1,'audience_id'=>1,
             'team_image_token'=>(string)Str::uuid(),
             'project_image_tokens'=>[(string)Str::uuid()],
@@ -89,7 +89,7 @@ class SubmissionFileFlowTest extends TestCase
         $fields=[
             'status'=>'submitted','mentors'=>$mentors,
             'leader_name'=>'Học sinh B','leader_school'=>'Trường B','leader_phone'=>'0987654321',
-            'leader_email'=>'b@example.com','leader_class'=>'12A','leader_birth_date'=>'2008-05-01','leader_task'=>'Điều phối nhóm','project_title'=>'Dự án',
+            'leader_email'=>'b@example.com','leader_class'=>'12A','leader_birth_date'=>'2008-05-01','project_title'=>'Dự án',
             'idea'=>'Ý tưởng','description'=>'Mô tả','category_id'=>$category->id,'audience_id'=>$audience->id,
             'institution_id'=>$province->id,'province_id'=>$province->id,
             'team_image_token'=>$upload('team_image',UploadedFile::fake()->image('team.jpg')),

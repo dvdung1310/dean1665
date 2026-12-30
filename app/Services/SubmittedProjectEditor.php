@@ -23,14 +23,13 @@ class SubmittedProjectEditor
     public function rules(): array
     {
         return [
-            'leader' => 'sometimes|required|array:name,school,phone,email,class,birth_date,task',
+            'leader' => 'sometimes|required|array:name,school,phone,email,class,birth_date',
             'leader.name' => 'required_with:leader|string|max:150',
             'leader.school' => 'required_with:leader|string|max:200',
             'leader.phone' => ['nullable', 'regex:/^0[0-9]{9}$/'],
             'leader.email' => 'nullable|email:rfc|max:190',
             'leader.class' => 'required_with:leader|string|max:200',
             'leader.birth_date' => 'required_with:leader|date|before:today|after:1900-01-01',
-            'leader.task' => 'required_with:leader|string|max:1000',
             'edit_members' => 'sometimes|accepted',
             'team_image_token' => 'nullable|uuid',
             'project_image_tokens' => 'prohibited',

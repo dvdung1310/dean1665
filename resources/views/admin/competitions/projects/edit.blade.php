@@ -81,7 +81,6 @@
         <label>Trường học<input name="leader_school" value="{{ old('leader_school',$leader['school']??'') }}" maxlength="200" placeholder="VD: Trường THPT ABC"></label>
         <label>Lớp/ngành học<input name="leader_class" value="{{ old('leader_class',$leader['class']??'') }}" maxlength="200" placeholder="VD: Lớp 11A1 / Ngành CNTT"></label>
         <label>Ngày sinh<input type="date" name="leader_birth_date" value="{{ old('leader_birth_date',$leader['birth_date']??'') }}" max="{{ now()->subDay()->format('Y-m-d') }}"></label>
-        <label class="full">Phần việc trực tiếp thực hiện<textarea name="leader_task" rows="2" maxlength="1000">{{ old('leader_task',$leader['task']??'') }}</textarea></label>
     </div>
     <h3>Thành viên trong nhóm</h3>
     @include('competitions.member-fields', ['members' => $members, 'required' => false])

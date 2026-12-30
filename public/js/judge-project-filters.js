@@ -51,7 +51,7 @@
             const visible = words.every(word => entry.search.includes(word))
                 && (!category.value || card.dataset.category === category.value)
                 && (!audience.value || card.dataset.audience === audience.value)
-                && (!status || card.dataset.scoreStatus === status);
+                && (!status || card.dataset.scoreStatus.split(' ').includes(status));
             card.hidden = !visible;
             if (visible) matches++;
         }
@@ -120,4 +120,14 @@
     });
     restore();
     apply();
+
+    // Trên điện thoại các ô lọc được gập lại (CSS); đang lọc dở thì mở sẵn.
+    const toggle = filters.querySelector('[data-judge-filter-toggle]');
+    const collapse = closed => {
+        filters.classList.toggle('is-collapsed', closed);
+        toggle.setAttribute('aria-expanded', String(!closed));
+        toggle.querySelector('i').className = 'fa-solid ' + (closed ? 'fa-chevron-down' : 'fa-chevron-up');
+    };
+    toggle.addEventListener('click', () => collapse(!filters.classList.contains('is-collapsed')));
+    collapse(!(category.value || audience.value || sort.value));
 })();

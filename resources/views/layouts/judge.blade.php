@@ -6,6 +6,7 @@
     <title>@yield('title') · Chấm thi</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/judge-profile.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/judge-responsive.css').'?v='.filemtime(public_path('css/judge-responsive.css')) }}">
 </head>
 <body class="judge-body">
     <header class="judge-topbar">

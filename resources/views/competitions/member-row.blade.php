@@ -7,7 +7,6 @@
         'school' => ['Trường học', 'VD: Trường Đại học ABC', 200, false],
         'class' => ['Sinh viên năm thứ/lớp', 'VD: Sinh viên năm thứ 2 / Lớp 11A1', 200, $required],
         'team_role' => ['Vai trò', 'VD: Thiết kế, Lập trình, Thuyết trình…', 150, $required],
-        'task' => ['Phần việc trực tiếp thực hiện', 'Mô tả phần việc thành viên trực tiếp thực hiện trong dự án', 1000, $required],
     ];
 @endphp
 <div class="pm-row" data-pm-row data-index="{{ $index }}">
@@ -23,11 +22,9 @@
                 $placeholder = $compact ? $label.$star.($hint ? ' ('.$hint.')' : '') : $hint;
                 if ($compact && $field === 'name') $placeholder = $label.$star;
             @endphp
-            <label @class(['pm-wide' => $field === 'task'])>
+            <label>
                 @unless($compact)<span class="pm-label">{{ $label }} @if($isRequired)<b>*</b>@endif</span>@endunless
-                @if($field === 'task')
-                    <textarea name="members[{{ $index }}][task]" rows="2" maxlength="{{ $limit }}" placeholder="{{ $placeholder }}" aria-label="{{ $label }}" @required($isRequired)>{{ $value }}</textarea>
-                @elseif($field === 'birth_date')
+                @if($field === 'birth_date')
                     <input type="date" name="members[{{ $index }}][birth_date]" value="{{ $value }}" aria-label="{{ $label }}" title="{{ $label.$star }}" max="{{ now()->subDay()->format('Y-m-d') }}" @required($isRequired)>
                 @else
                     <input name="members[{{ $index }}][{{ $field }}]" value="{{ $value }}" maxlength="{{ $limit }}" placeholder="{{ $placeholder }}" aria-label="{{ $label }}" @required($isRequired) @if($field === 'school') data-member-school @endif>

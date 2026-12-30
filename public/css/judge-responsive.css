@@ -1,0 +1,222 @@
+/*
+ * Giao diện chấm thi (bán kết, chung kết) trên laptop, máy tính bảng và điện thoại.
+ * Nạp trực tiếp, không qua Vite. Tiền tố .judge-body để thắng các quy tắc cũ trong app.css.
+ */
+
+/* ===== Chung ===== */
+.judge-body .judge-topbar { height: 56px; padding: 0 max(16px, calc((100% - 1320px) / 2)); }
+.judge-body .judge-main { padding-top: 18px; }
+.judge-body .judge-portal-head { margin-bottom: 14px; }
+.judge-body .judge-portal-head h1 { margin: 2px 0 4px; font-size: 24px; font-weight: 700; line-height: 1.3; }
+.judge-body .judge-portal-head p { font-size: 13px; }
+.judge-body .judge-portal-head > b { flex: none; border-radius: 999px !important; white-space: nowrap; }
+
+.judge-panel-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 12px; padding: 10px 16px; border: 1px solid #dbe3ed !important; border-radius: 10px !important; background: #fff; }
+.judge-panel-links h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: #101828; font-size: 14px; font-weight: 700; }
+.judge-panel-links > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.judge-panel-links a { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 12px; border: 1px solid #c9d6ea !important; border-radius: 8px !important; background: #f5f8fd; color: #0b3d91; }
+.judge-panel-links a:hover { background: #eaf2ff; }
+.judge-panel-links a b { font-size: 13.5px; }
+.judge-panel-links a span { color: #475467; font-size: 12.5px; }
+.judge-panel-links a i { font-size: 12px; }
+
+/* ===== Trang chấm ===== */
+.judge-body .jd-page .jd-layout,
+.judge-body .jd-page .jd-content { grid-template-columns: minmax(0, 1fr); }
+.judge-body .jd-breadcrumb { margin-bottom: 10px; }
+.judge-body .jd-hero { margin-bottom: 14px; padding: 16px 20px; }
+.judge-body .jd-hero h1 { margin: 4px 0 10px; font-size: 22px; }
+.judge-body .jd-chip { padding: 4px 10px; font-size: 12.5px; }
+
+/* Lề trên của biểu mẫu là phần thừa giữa ô phân tích và trạng thái phiếu. */
+.judge-body .jd-panel > .jd-sheet { padding-top: 0; }
+/* app.js tự chèn thêm một ô tổng điểm; phiếu đã có tổng cố định ở cuối nên không lặp lại. */
+.jd-panel .judge-live-total { display: none; }
+.jd-sheet-foot { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 8px; padding: 10px 0 12px; border-top: 1px solid #dbe3ed; background: #fff; }
+.jd-sheet-foot .jd-sheet-total { padding: 0 2px; border: 0 !important; }
+.jd-sheet-total span small { display: block; color: #667085; font-size: 12px; font-weight: 500; }
+.jd-sheet-total em { margin-left: 3px; color: #667085; font-size: 13px; font-style: normal; font-weight: 600; }
+.jd-sheet-total > div { white-space: nowrap; }
+.jd-panel-close, .jd-bar, .jd-panel-backdrop { display: none; }
+.jd-open-tab { display: none; }
+
+@media (min-width: 961px) {
+    .judge-body .jd-page .jd-layout { grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; }
+    .judge-body .jd-page .judge-score-panel.jd-panel { position: sticky; top: 12px; max-height: var(--jd-panel-height, calc(100vh - 24px)); overflow: auto; padding: 14px 16px 0; scrollbar-width: thin; }
+    .judge-body .jd-panel-head { margin-bottom: 10px; padding-bottom: 8px; }
+    .judge-body .jd-panel .judge-analysis { margin-bottom: 10px; padding: 8px 10px; }
+    .judge-body .jd-panel .judge-analysis h3 { font-size: 13.5px; }
+    .judge-body .jd-stage-switch { margin-bottom: 10px; }
+    .judge-body .jd-sheet { gap: 10px; }
+    .judge-body .jd-talent-scores { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); }
+    .judge-body .jd-sheet-status { padding: 8px 10px; }
+    .judge-body .jd-page .judge-criteria-inputs { gap: 6px; }
+    .judge-body .jd-page .judge-criteria-inputs > label { padding: 7px 10px; }
+    .judge-body .jd-page .judge-criteria-inputs > label > span { font-size: 13px; line-height: 1.4; }
+    .judge-body .jd-page .judge-criteria-inputs > label small { margin-top: 1px; }
+    .judge-body .jd-sheet > .jd-sheet-log, .judge-body .jd-sheet > .jd-sheet-hint { padding-bottom: 12px; }
+}
+@media (min-width: 1200px) {
+    .judge-body .jd-page .jd-layout { grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; }
+}
+
+/* ===== Máy tính bảng, điện thoại: phiếu chấm mở từ thanh cố định cuối màn hình ===== */
+@media (max-width: 960px) {
+    .judge-body .jd-page { padding-bottom: 76px; }
+    .judge-body .jd-page.has-score-bar .jd-bar { position: fixed; inset: auto 0 0; z-index: 90; display: flex; align-items: center; gap: 8px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #c7d5e6; background: #fff; box-shadow: 0 -4px 16px #1018281f; }
+    .jd-bar > div { flex: 1; min-width: 0; }
+    .jd-bar small { display: block; overflow: hidden; color: #475467; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .jd-bar b { color: #0b3d91; font-size: 18px; line-height: 1.25; }
+    .jd-bar :is(a, button) { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 0 14px; border: 1px solid #0b3d91 !important; border-radius: 10px !important; background: #0b3d91; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .jd-bar a { background: #fff; color: #0b3d91; }
+
+    .judge-body .jd-page.has-score-bar .judge-score-panel.jd-panel { position: fixed; inset: auto 0 0; z-index: 95; display: none; width: min(640px, 100%); max-height: 92vh; max-height: 92dvh; margin: 0 auto; padding: 0 16px; overflow: auto; overscroll-behavior: contain; border-radius: 16px 16px 0 0 !important; box-shadow: 0 -12px 40px #10182840; }
+    .judge-body .jd-page.has-score-bar.is-panel-open .judge-score-panel.jd-panel { display: block; }
+    .judge-body .jd-page.is-panel-open .jd-panel-backdrop { position: fixed; inset: 0; z-index: 94; display: block; background: #0f172a8c; }
+    .judge-body.jd-panel-locked { overflow: hidden; }
+    .judge-body .jd-page.has-score-bar .jd-panel-head { position: sticky; top: 0; z-index: 3; margin: 0 -16px 12px; padding: 10px 16px; background: #fff; }
+    .judge-body .jd-panel-head > span { margin-left: auto; }
+    .has-score-bar .jd-panel-close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 10px !important; background: #f2f4f7; color: #344054; font-size: 18px; cursor: pointer; }
+    .jd-sheet-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .judge-body .jd-sheet > .jd-sheet-log, .judge-body .jd-sheet > .jd-sheet-hint { padding-bottom: 12px; }
+
+    .judge-body .jd-page .judge-criteria-inputs > label { grid-template-columns: minmax(0, 1fr) 104px; }
+    .judge-body .jd-page .judge-criteria-inputs > label > span { font-size: 14.5px; }
+    .judge-body .jd-page .judge-criteria-inputs select { height: 46px; font-size: 16px; }
+    .judge-body .jd-page .judge-score-panel textarea, .jd-dialog-reason textarea { font-size: 16px; }
+    .judge-body .jd-sheet-actions button, .judge-body .jd-dialog-actions button { min-height: 46px; font-size: 15px; }
+    .judge-body .jd-sheet-unlock, .judge-body .jd-stage-switch a { min-height: 42px; }
+    .judge-body .judge-analysis .judge-analysis__button { min-height: 40px; }
+    .judge-body .judge-analysis__content select { min-height: 44px; font-size: 16px; }
+
+    .judge-body .jd-tabs a { min-height: 40px; padding: 9px 12px; }
+    .judge-body .jd-card { scroll-margin-top: 66px; }
+    .judge-body .jd-talent-field { height: 46px; }
+    .judge-body .jd-talent-scores .jd-talent-field input { font-size: 16px; }
+    .judge-body .jd-talent-field em { line-height: 44px; }
+    .judge-body .jd-talent-agree { min-height: 48px; font-size: 14px; }
+    .judge-body .jd-talent-agree input[type=checkbox] { width: 22px; height: 22px; }
+    .judge-body .jd-page .jd-zoom-bar :is(button, select) { min-width: 40px; height: 40px; }
+    /* PDF nhúng khó cuộn trên màn hình cảm ứng: cho mở riêng bằng trình xem của máy. */
+    .jd-open-tab:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin-top: 8px; border: 1px solid #0b3d91 !important; border-radius: 10px !important; color: #0b3d91; font-size: 14px; font-weight: 700; }
+}
+
+@media (max-width: 860px) {
+    /* Danh sách dự án: mỗi dòng thành một thẻ. */
+    .judge-body .judge-project-table-wrap { overflow: visible; border: 0 !important; background: transparent; }
+    .judge-body .judge-project-table { display: block; min-width: 0; }
+    .judge-body .judge-project-table thead { display: none; }
+    .judge-body .judge-project-table tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+    .judge-body .judge-project-table tbody tr:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: space-between; gap: 6px 10px; padding: 12px 14px; border: 1px solid #c7d5e6 !important; border-left: 4px solid #f79009 !important; border-radius: 10px !important; background: #fff; }
+    .judge-body .judge-project-table tbody tr.is-scored { border-left-color: #12b76a !important; }
+    .judge-body .judge-project-table tbody tr td { display: block; width: auto; min-width: 0; padding: 0; border: 0 !important; box-shadow: none !important; text-align: left; }
+    .judge-body .judge-project-table :is(.col-index, .col-thumb) { display: none !important; }
+    .judge-body .judge-project-table .col-title, .judge-body .judge-project-table td:nth-child(4), .judge-body .judge-project-table td:nth-child(5), .judge-body .judge-project-table .col-date { grid-column: 1 / -1; }
+    .judge-body .judge-project-table .col-title a { font-size: 15.5px; line-height: 1.4; }
+    .judge-body .judge-project-table .col-title small { font-size: 12px; }
+    .judge-body .judge-project-table td:nth-child(4), .judge-body .judge-project-table td:nth-child(5), .judge-body .judge-project-table .col-date { color: #475467; font-size: 13px; }
+    .judge-body .judge-project-table .col-date::before { content: "Nộp lúc "; }
+    .judge-body .judge-project-table :is(.col-status, .col-score, .col-action) { align-self: center; }
+    .judge-body .judge-project-table .badge { font-size: 12px; }
+    .judge-body .judge-project-table .is-scored .col-score b { font-size: 18px; }
+    .judge-body .judge-project-table .is-scored .col-score::after { content: " điểm"; color: #667085; font-size: 12px; }
+    .judge-body .judge-project-table .is-pending .col-score span { display: none; }
+    .judge-body .judge-project-table__action { justify-content: center; min-width: 92px; min-height: 42px; border-radius: 8px !important; font-size: 14px; }
+    .judge-body .judge-filter-card__fields :is(input, select) { height: 44px; font-size: 16px; }
+    .judge-body .judge-filter-card button { min-height: 40px; padding: 5px 12px; font-size: 13px; }
+}
+
+/* Nút gập bộ lọc chỉ dùng trên điện thoại. */
+.judge-body .judge-filter-card__toggle { display: none; }
+
+@media (max-width: 640px) {
+    .judge-body .judge-topbar { flex-direction: row; align-items: center; gap: 8px; height: 54px; padding: 0 12px; }
+    .judge-body .judge-topbar > a > span { display: none; }
+    .judge-body .judge-topbar > div { width: auto; min-width: 0; justify-content: flex-end; }
+    .judge-body .judge-account-link { min-height: 40px; }
+    .judge-body .judge-account-link b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .judge-body .judge-account-link small { max-width: 34vw; font-size: 12px; }
+    .judge-body .judge-topbar button { min-height: 40px; font-size: 12px; white-space: nowrap; }
+    .judge-body .judge-main { width: calc(100% - 24px); padding-top: 14px; }
+    .judge-body .judge-portal-head { flex-direction: row; align-items: flex-start; gap: 10px; }
+    .judge-body .judge-portal-head h1 { font-size: 19px; }
+
+    .judge-body :is(.judge-stage-tabs, .panel-stage-tabs) { width: auto; margin-bottom: 12px; overflow: visible; }
+    .judge-body :is(.judge-stage-tabs, .panel-stage-tabs) a { flex: 1; justify-content: center; min-width: 0; min-height: 44px; padding: 6px; font-size: 13.5px; }
+    .judge-body :is(.judge-stage-tabs, .panel-stage-tabs) a > i { display: none; }
+    .judge-panel-links { padding: 10px 12px; }
+    .judge-panel-links > div { width: 100%; }
+    .judge-panel-links a { width: 100%; min-height: 44px; }
+    .judge-panel-links a b { flex: none; max-width: 55%; }
+    .judge-panel-links a span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .judge-body .judge-filter-card { padding: 12px; }
+    .judge-body .judge-filter-card__header h2 { margin-right: auto; }
+    .judge-body .judge-filter-card__toggle { display: inline-flex; align-items: center; gap: 6px; }
+    .judge-body .judge-filter-card__search { grid-column: 1 / -1; }
+    .judge-body .judge-filter-card__fields { grid-template-columns: minmax(0, 1fr); }
+    .judge-body .judge-filter-card.is-collapsed .judge-filter-card__fields > label:not(.judge-filter-card__search) { display: none; }
+    .judge-body .judge-filter-card__statuses { width: 100%; flex-wrap: nowrap; }
+    .judge-body .judge-filter-card__statuses button { flex: 1; padding: 5px 4px; white-space: nowrap; }
+
+    .jd-bar small .jd-bar-stage, .jd-bar :is(a, button) i { display: none; }
+    .judge-body .jd-breadcrumb { font-size: 13px; }
+    .judge-body .jd-breadcrumb a { min-height: 32px; }
+    .judge-body .jd-hero { padding: 14px; }
+    .judge-body .jd-hero h1 { font-size: 18px; }
+    .judge-body .jd-chips { gap: 6px; }
+    .judge-body .jd-chip { border-radius: 8px !important; }
+    .judge-body .jd-card { padding: 14px; }
+    .judge-body .jd-page .jd-card h2 { margin-bottom: 12px; padding-bottom: 10px; font-size: 15.5px; }
+    .judge-body .jd-card h2 em { flex: none; }
+
+    /* Thông tin hồ sơ: nhãn bên trái, nội dung bên phải để trang ngắn lại. */
+    .judge-body .jd-grid-dl { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 14px; }
+    .judge-body .jd-grid-dl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-bottom: 1px dashed #e4e9f0; border-radius: 0 !important; background: none; }
+    .judge-body .jd-text { padding: 10px 12px; }
+
+    .judge-body .jd-page .pm-table-wrap { margin-bottom: 14px; }
+    .judge-body .jd-page .pm-table { display: block; min-width: 0; }
+    .judge-body .jd-page .pm-table thead { display: none; }
+    .judge-body .jd-page .pm-table tbody { display: block; }
+    .judge-body .jd-page .pm-table tr { position: relative; display: block; padding: 10px 12px 10px 42px; }
+    .judge-body .jd-page .pm-table tr + tr { border-top: 1px solid #e9eef4; }
+    .judge-body .jd-page .pm-table td { display: block; width: auto; padding: 0; border: 0 !important; }
+    .judge-body .jd-page .pm-table .pm-stt { position: absolute; top: 10px; left: 12px; }
+    .judge-body .jd-page .pm-table .pm-name { font-size: 14.5px; }
+    .judge-body .jd-page .pm-table .pm-badge { display: none; }
+    .judge-body .jd-page .pm-table .pm-contact { overflow-wrap: anywhere; }
+    .judge-body .jd-page .pm-table td:nth-child(3)::before { content: "Ngày sinh: "; color: #667085; }
+    .judge-body .jd-page .pm-table td:nth-child(4)::before { content: "Học tại: "; color: #667085; }
+    .judge-body .jd-page .pm-table td:nth-child(5)::before { content: "Vai trò: "; color: #667085; }
+
+    .judge-body .jd-file { gap: 10px; min-height: 52px; }
+    .judge-body .jd-viewer-head { flex-wrap: wrap; }
+    .judge-body .jd-viewer-head b { flex: 1; min-width: 0; }
+    .judge-body .jd-viewer-head .jd-zoom-bar { width: 100%; justify-content: center; margin: 0; }
+    .judge-body .jd-viewer-stage { min-height: 200px; }
+    .judge-body .jd-viewer-stage iframe { height: 62vh; }
+
+    .judge-body .jd-talent-member header { padding: 10px 12px; }
+    .judge-body .jd-talent-scores { padding: 12px; }
+    .judge-body .jd-talent-agree { padding: 10px 12px; }
+    .judge-body .jd-dialog { align-items: flex-end; padding: 0; }
+    .judge-body .jd-dialog-box { max-width: none; max-height: 92vh; padding: 24px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0 !important; }
+
+    /* Điểm của tổ chấm: bảng thành thẻ. */
+    .judge-body .panel-members { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .judge-body .panel-filters select { flex: 1 1 140px; min-width: 0; height: 44px; font-size: 16px; }
+    .judge-body .panel-filters__search { flex-basis: 100%; }
+    .judge-body .panel-filters__search input { height: 42px; font-size: 16px; }
+    .judge-body .panel-score-wrap { border: 0 !important; background: none; }
+    .judge-body .panel-score { display: block; min-width: 0; }
+    .judge-body .panel-score thead { display: none; }
+    .judge-body .panel-score tbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .judge-body .panel-score tbody tr:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 14px; border: 1px solid #dbe3ed !important; border-radius: 10px !important; background: #fff; }
+    .judge-body .panel-score tbody tr.is-gap { background: #fee4e2; }
+    .judge-body .panel-score tbody td { display: block; width: auto; padding: 0; border: 0; text-align: left; }
+    .judge-body .panel-score .idx { display: none; }
+    .judge-body .panel-score .judge-scores { min-width: 0; max-width: none; }
+    .judge-body .panel-score .avg::before { content: "Trung bình: "; color: #475467; font-weight: 600; }
+    .judge-body .slot-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -183,13 +183,13 @@ return [
         'leader_school' => 'trường của trưởng nhóm', 'leader.school' => 'trường của trưởng nhóm',
         'leader_class' => 'năm học/lớp của trưởng nhóm', 'leader.class' => 'năm học/lớp của trưởng nhóm',
         'leader_birth_date' => 'ngày sinh trưởng nhóm', 'leader.birth_date' => 'ngày sinh trưởng nhóm',
-        'leader_task' => 'phần việc của trưởng nhóm', 'leader.task' => 'phần việc của trưởng nhóm',
+       
         'leader_phone' => 'số điện thoại trưởng nhóm', 'leader.phone' => 'số điện thoại trưởng nhóm',
         'leader_email' => 'email trưởng nhóm', 'leader.email' => 'email trưởng nhóm',
         // Thành viên, người hướng dẫn
         'members' => 'danh sách thành viên',
         'members.*.name' => 'họ tên thành viên', 'members.*.birth_date' => 'ngày sinh thành viên', 'members.*.school' => 'trường của thành viên',
-        'members.*.class' => 'năm học/lớp của thành viên', 'members.*.team_role' => 'vai trò thành viên', 'members.*.task' => 'phần việc của thành viên',
+        'members.*.class' => 'năm học/lớp của thành viên', 'members.*.team_role' => 'vai trò thành viên',
         'members.*.phone' => 'số điện thoại thành viên', 'members.*.email' => 'email thành viên',
         'mentors' => 'người hướng dẫn',
         'mentors.*.name' => 'họ tên người hướng dẫn', 'mentors.*.unit' => 'đơn vị công tác của người hướng dẫn', 'mentors.*.role' => 'vai trò người hướng dẫn',

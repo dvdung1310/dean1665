@@ -2,7 +2,7 @@
 @section('title','Dự án được phân công')
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/judge-project-filters.css') }}">
-<div class="judge-portal-head"><div><span>CHẤM THI</span><h1>{{ isset($selectedCompetition)?$selectedCompetition->name:'Dự án được phân công' }}</h1><p>Danh sách dự án được ban tổ chức giao chấm tại {{ \App\Http\Controllers\JudgePortalController::STAGES[$stage]['round'] }}.</p></div><b>{{ $projects->count() }} dự án</b></div>
+<div class="judge-portal-head"><div><span>CHẤM THI</span><h1>{{ isset($selectedCompetition)?$selectedCompetition->name:'Dự án được phân công' }}</h1><p>Danh sách dự án được ban tổ chức giao chấm tại {{ \App\Http\Controllers\JudgePortalController::STAGES[$stage]['round'] }}.@if($talentStage) <b>Bước 1:</b> chọn dự án vào Talent Pool. <b>Bước 2:</b> chấm điểm từng thành viên của dự án đã chọn.@endif</p></div><b>{{ $projects->count() }} dự án</b></div>
 @php
     $stageUrl = fn ($key) => isset($selectedCompetition) ? route('judge.competition.projects', [$selectedCompetition, 'vong' => $key]) : route('judge.projects', ['vong' => $key]);
 @endphp
@@ -43,20 +43,13 @@
     @endforeach
     </div>
 </section>
-<style>
-.judge-panel-links{margin:0 0 18px;padding:16px 18px;border:1px solid #dbe3ed;border-radius:10px;background:#fff}
-.judge-panel-links h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px;color:#101828}
-.judge-panel-links>div{display:flex;flex-wrap:wrap;gap:10px}
-.judge-panel-links a{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;color:#0b3d91}
-.judge-panel-links a b{font-size:14px}
-.judge-panel-links a span{color:#475467;font-size:12.5px}
-</style>
 @endif
 @if($projects->isNotEmpty())
 @php($scoredCount = $projects->filter(fn ($project) => $project->judge_score !== null)->count())
 <section class="judge-filter-card" data-judge-filters aria-labelledby="judge-filter-heading">
     <div class="judge-filter-card__header">
         <h2 id="judge-filter-heading"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Lọc dự án</h2>
+        <button class="judge-filter-card__toggle" type="button" data-judge-filter-toggle aria-expanded="true">Bộ lọc <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
         <button class="judge-filter-card__reset" type="button" data-judge-filter-reset>
             <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Đặt lại
         </button>
@@ -96,6 +89,7 @@
         <div class="judge-filter-card__statuses" role="group" aria-label="Trạng thái chấm">
             <button type="button" data-judge-status="" aria-pressed="true">Tất cả <span>{{ $projects->count() }}</span></button>
             <button type="button" data-judge-status="pending" aria-pressed="false">Chưa chấm <span>{{ $projects->count() - $scoredCount }}</span></button>
+            @if($talentStage)<button type="button" data-judge-status="picked" aria-pressed="false">Đã chọn Talent Pool <span>{{ $projects->where('talent_picked', true)->count() }}</span></button>@endif
             <button type="button" data-judge-status="scored" aria-pressed="false">Đã chấm <span>{{ $scoredCount }}</span></button>
         </div>
         <p data-judge-filter-count role="status">Hiển thị {{ $projects->count() }}/{{ $projects->count() }} dự án</p>
@@ -114,23 +108,33 @@
             <th>Đối tượng</th>
             <th class="col-date">Nộp lúc</th>
             <th class="col-status">Trạng thái</th>
-            <th class="col-score"><button type="button" data-judge-score-sort title="Sắp xếp theo điểm">Điểm <i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>
+            <th class="col-score"><button type="button" data-judge-score-sort title="Sắp xếp theo điểm">{{ $talentStage ? 'Điểm TB thành viên' : 'Điểm' }} <i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>
             <th class="col-action"><span class="sr-only">Thao tác</span></th>
         </tr>
     </thead>
     <tbody data-judge-project-list>
     @foreach($projects as $project)
         @php($projectUrl = route('judge.show', [$project->competition, $project->route_slug, 'vong' => $project->stage]))
-        <tr class="{{ $project->judge_score !== null ? 'is-scored' : 'is-pending' }}" data-judge-project data-href="{{ $projectUrl }}" data-search="{{ Str::lower($project->code.' '.$project->title.' '.$project->competition->name) }}" data-category="{{ $project->category_name }}" data-audience="{{ $project->audience_name }}" data-title="{{ $project->title }}" data-submitted="{{ $project->submitted_at }}" data-score="{{ $project->judge_score ?? '' }}" data-score-status="{{ $project->judge_score !== null ? 'scored' : 'pending' }}">
+        <tr class="{{ $project->judge_score !== null ? 'is-scored' : 'is-pending' }}" id="du-an-{{ $project->competition->id }}-{{ $project->id }}" data-judge-project data-href="{{ $projectUrl }}" data-search="{{ Str::lower($project->code.' '.$project->title.' '.$project->competition->name) }}" data-category="{{ $project->category_name }}" data-audience="{{ $project->audience_name }}" data-title="{{ $project->title }}" data-submitted="{{ $project->submitted_at }}" data-score="{{ $project->judge_score ?? '' }}" data-score-status="{{ $project->judge_score !== null ? 'scored' : 'pending' }}{{ $project->talent_picked ? ' picked' : '' }}">
             <td class="col-index" data-judge-index>{{ $loop->iteration }}</td>
             <td class="col-thumb">@if($project->image_url)<img src="{{ $project->image_url }}" alt="" loading="lazy">@else<span><i class="fa-regular fa-image" aria-hidden="true"></i></span>@endif</td>
             <td class="col-title"><a href="{{ $projectUrl }}">{{ $project->title }}</a><small>{{ $project->code }}</small></td>
             <td>{{ $project->category_name }}</td>
             <td>{{ $project->audience_name }}</td>
             <td class="col-date">{{ $project->submitted_at ? \Carbon\Carbon::parse($project->submitted_at)->format('d/m/Y H:i') : '—' }}</td>
+            @if($talentStage)
+            <td class="col-status">
+                @if($project->talent_scored)<span class="badge scored"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Đã chấm {{ $project->talent_scored }}/{{ $project->member_count }} thành viên</span>
+                @elseif($project->talent_picked)<span class="badge picked"><i class="fa-solid fa-star" aria-hidden="true"></i> Đã chọn · chưa chấm</span>
+                @elseif($project->talent_choice === false)<span class="badge declined"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Không chọn</span>
+                @else<span class="badge pending"><i class="fa-regular fa-star" aria-hidden="true"></i> Chưa chọn</span>@endif
+                @unless($project->talent_scored)@include('judge.talent-pick', ['competition' => $project->competition, 'slug' => $project->route_slug, 'choice' => $project->talent_choice, 'return' => 'list'])@endunless
+            </td>
+            @else
             <td class="col-status">@if($project->judge_score !== null)<span class="badge scored"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Đã chấm</span>@else<span class="badge pending"><i class="fa-regular fa-clock" aria-hidden="true"></i> Chưa chấm</span>@endif</td>
+            @endif
             <td class="col-score">@if($project->judge_score !== null)<b>{{ number_format((float) $project->judge_score, 2, ',', '.') }}</b>@else<span>—</span>@endif</td>
-            <td class="col-action"><a href="{{ $projectUrl }}" class="judge-project-table__action">{{ $project->judge_score !== null ? 'Xem / sửa' : 'Chấm' }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></td>
+            <td class="col-action"><a href="{{ $projectUrl }}" class="judge-project-table__action">{{ $project->judge_score !== null ? 'Xem / sửa' : ($talentStage && !$project->talent_picked ? 'Xem' : 'Chấm') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></td>
         </tr>
     @endforeach
     </tbody>
@@ -140,5 +144,5 @@
 <div class="judge-portal-empty"><i class="fa-regular fa-folder-open"></i><b>Chưa có dự án được phân công chấm {{ Str::lower(\App\Http\Controllers\JudgePortalController::STAGES[$stage]['label']) }}</b><p>Vui lòng liên hệ ban tổ chức.</p></div>
 @endif
 <div class="judge-filter-empty" data-judge-filter-empty hidden><i class="fa-solid fa-filter-circle-xmark"></i><b>Không tìm thấy dự án phù hợp</b><span>Hãy thử thay đổi điều kiện lọc.</span></div>
-<script src="{{ asset('js/judge-project-filters.js') }}" defer></script>
+<script src="{{ asset('js/judge-project-filters.js').'?v='.filemtime(public_path('js/judge-project-filters.js')) }}" defer></script>
 @endsection

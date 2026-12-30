@@ -10,7 +10,7 @@
     <table class="pm-table">
         <thead>
             <tr>
-                <th>STT</th><th>Họ và tên</th><th>Ngày sinh</th><th>Trường/lớp hoặc ngành học</th><th>Vai trò</th><th>Phần việc trực tiếp thực hiện</th>
+                <th>STT</th><th>Họ và tên</th><th>Ngày sinh</th><th>Trường/lớp hoặc ngành học</th><th>Vai trò</th>
             </tr>
         </thead>
         <tbody>
@@ -32,10 +32,9 @@
                 <td class="pm-nowrap">{{ \App\Support\ProjectMembers::date($d['birth_date'] ?? null) }}</td>
                 <td>{{ $study ?: '—' }}</td>
                 <td class="pm-role">{{ $isLeader ? 'Trưởng nhóm' : (($d['team_role'] ?? null) ?: 'Thành viên') }}</td>
-                <td class="pm-task">{{ ($d['task'] ?? null) ?: '—' }}</td>
             </tr>
         @empty
-            <tr><td colspan="6" class="pm-empty">Chưa có thông tin thành viên.</td></tr>
+            <tr><td colspan="5" class="pm-empty">Chưa có thông tin thành viên.</td></tr>
         @endforelse
         </tbody>
     </table>

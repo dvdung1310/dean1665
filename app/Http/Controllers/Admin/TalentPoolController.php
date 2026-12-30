@@ -15,12 +15,15 @@ class TalentPoolController extends Controller
     /** Tab xem điểm cá nhân của mọi thành viên theo từng dự án Vòng chung kết. */
     public const MEMBER_SCORES = 'diem-thanh-vien';
 
+    /** Tab xem mọi dự án vào Chung kết và giám khảo nào đã chọn vào Talent Pool (chỉ xem; giám khảo tự chọn ở cổng chấm thi). */
+    public const PROJECTS = 'du-an-chung-ket';
+
     public function index(Request $request, Competition $competition, CompetitionScores $scores, CompetitionTableManager $tables, TalentJudging $judging)
     {
         // Thành viên được BGK chung kết chấm cá nhân luôn có mặt trong danh sách, điểm/biểu quyết lấy theo phiếu BGK.
         $judging->sync($competition);
         $judged = $judging->summary($competition);
-        $tab = $request->query('muc') === self::MEMBER_SCORES ? self::MEMBER_SCORES : 'danh-sach';
+        $tab = in_array($request->query('muc'), [self::MEMBER_SCORES, self::PROJECTS], true) ? $request->query('muc') : 'danh-sach';
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:200'], 'audience_id' => ['nullable', 'integer'], 'category_id' => ['nullable', 'integer'],
             'scored' => ['nullable', Rule::in(['yes', 'no', 'eligible'])],
@@ -29,15 +32,22 @@ class TalentPoolController extends Controller
         $projects = $scores->projects($competition);
         $candidates = TalentCandidate::where('competition_id', $competition->id)->orderBy('name')->get()->filter(fn ($candidate) => $projects->has($candidate->project_id));
         $added = $candidates->mapWithKeys(fn ($candidate) => [$candidate->project_id.'|'.mb_strtolower($candidate->name) => true]);
-        // Chỉ xét thí sinh của dự án vào Chung kết.
         $finalists = $this->finalists($competition, $scores, $projects);
+        $selected = $judging->selectedProjectIds($competition)->flip();
+        if ($tab === self::PROJECTS) {
+            return view('admin.competitions.talent.projects', [
+                'competition' => $competition, 'tab' => $tab, 'canViewProject' => $request->user()->canOpenCompetitionSection($competition, 'projects'),
+            ] + $this->finalistRows($competition, $scores, $tables, $finalists, $judging->choices($competition)));
+        }
+        // Chỉ xét thí sinh của dự án Chung kết đã được giám khảo chọn vào Talent Pool.
+        $finalists = $finalists->filter(fn ($project) => $selected->has($project->id));
         $searching = $keyword !== '' || filled($filters['audience_id'] ?? null) || filled($filters['category_id'] ?? null);
         if ($tab === self::MEMBER_SCORES) {
             return view('admin.competitions.talent.member-scores', [
                 'competition' => $competition, 'tab' => $tab, 'filters' => $filters, 'criteria' => $competition->talentCriteria(), 'judged' => $judged,
                 'audiences' => $competition->audiences()->pluck('name', 'id'), 'categories' => $competition->categories()->pluck('name', 'id'),
                 'finalistCount' => $finalists->count(),
-            ] + $this->memberScores($competition, $tables, $finalists, $judged, $filters));
+            ] + $this->memberScores($competition, $tables, $finalists, $judged, $judging->choices($competition), $filters));
         }
         $found = !$searching ? collect() : $finalists
             ->when($keyword !== '', fn ($items) => $items->filter(fn ($project) => str_contains(mb_strtolower($project->code.' '.$project->title), mb_strtolower($keyword))))
@@ -55,7 +65,7 @@ class TalentPoolController extends Controller
         ]);
     }
 
-    public function store(Request $request, Competition $competition, CompetitionScores $scores, CompetitionTableManager $tables)
+    public function store(Request $request, Competition $competition, CompetitionScores $scores, CompetitionTableManager $tables, TalentJudging $judging)
     {
         $data = $request->validate(['member_id' => ['required', 'integer']]);
         $member = DB::table($tables->table($competition, 'members'))->where('id', $data['member_id'])->first();
@@ -63,6 +73,7 @@ class TalentPoolController extends Controller
         $project = $member ? $projects->get($member->project_id) : null;
         abort_unless($project, 404);
         abort_unless($this->finalists($competition, $scores, $projects)->has($project->id), 422, 'Chỉ đề xuất thí sinh của dự án vào Chung kết.');
+        abort_unless($judging->isSelected($competition, $project->id), 422, 'Chưa có giám khảo nào chọn dự án vào Talent Pool.');
         $info = json_decode($member->data ?: '{}', true) ?: [];
         TalentCandidate::firstOrCreate(['competition_id' => $competition->id, 'project_id' => $project->id, 'name' => $member->name], [
             'school' => ($info['school'] ?? null) ?: $project->institution,
@@ -127,11 +138,41 @@ class TalentPoolController extends Controller
         return back()->with('success', 'Đã lưu 05 tiêu chí.');
     }
 
+    /** Danh sách dự án Chung kết kèm điểm, hạng, thành viên và lựa chọn của từng giám khảo được phân công để lọc ngay trên trang. */
+    private function finalistRows(Competition $competition, CompetitionScores $scores, CompetitionTableManager $tables, \Illuminate\Support\Collection $finalists, \Illuminate\Support\Collection $picks): array
+    {
+        $final = $scores->stage($competition, 'chung-ket');
+        $semi = $scores->stage($competition, 'ban-ket');
+        $members = DB::table($tables->table($competition, 'members'))->whereIn('project_id', $finalists->keys()->all() ?: [0])->orderBy('id')->get(['project_id', 'name'])->groupBy('project_id');
+        [$assigned, $judgeNames] = $this->finalJudges($competition, $tables, $finalists->keys()->all());
+        foreach ($finalists as $project) {
+            $choices = $picks->get($project->id, collect());
+            $project->judges = $assigned->get($project->id, collect())->filter(fn ($id) => isset($judgeNames[$id]))
+                ->map(fn ($id) => (object) ['name' => $judgeNames[$id], 'choice' => $choices->get($id)])->sortBy('name')->values();
+            $project->picked = $project->judges->filter(fn ($judge) => $judge->choice === true)->count();
+            $project->members = collect($members[$project->id] ?? [])->pluck('name');
+            foreach (['final' => $final, 'semi' => $semi] as $key => $stage) {
+                $project->{$key.'_score'} = $stage->get($project->id)?->average;
+                $project->{$key.'_rank'} = $stage->get($project->id)?->rank;
+            }
+        }
+        $options = fn (string $field) => $finalists->pluck($field)->filter()->unique()->values();
+
+        return [
+            'finalists' => $finalists->sortBy(fn ($project) => sprintf('%06d|%06d|%s', $project->final_rank ?? 999999, $project->semi_rank ?? 999999, $project->code))->values(),
+            'filterOptions' => [
+                'audience' => ['Đối tượng', $competition->audiences()->pluck('name')->intersect($options('audience'))->values()],
+                'category' => ['Lĩnh vực', $competition->categories()->pluck('name')->intersect($options('category'))->values()],
+                'sender' => ['Sở / đơn vị cử', $options('sender')->sortBy(fn ($name) => \App\Models\CompetitionInstitution::sortKey($name), SORT_STRING)->values()],
+            ],
+        ];
+    }
+
     /**
      * Mọi thành viên của các dự án Chung kết (theo bộ lọc), kèm phiếu từng giám khảo: giám khảo được phân công
      * chấm Chung kết mà chưa chấm thành viên vẫn hiện là "Chưa chấm".
      */
-    private function memberScores(Competition $competition, CompetitionTableManager $tables, \Illuminate\Support\Collection $finalists, \Illuminate\Support\Collection $judged, array $filters): array
+    private function memberScores(Competition $competition, CompetitionTableManager $tables, \Illuminate\Support\Collection $finalists, \Illuminate\Support\Collection $judged, \Illuminate\Support\Collection $picks, array $filters): array
     {
         $keyword = mb_strtolower(trim((string) ($filters['q'] ?? '')));
         $projects = $finalists
@@ -142,15 +183,14 @@ class TalentPoolController extends Controller
         $members = DB::table($tables->table($competition, 'members'))->whereIn('project_id', $ids)->orderBy('id')->get()
             ->map(function ($member) { $member->data = json_decode($member->data ?: '{}', true) ?: []; return $member; });
         $sheets = TalentMemberScore::where('competition_id', $competition->id)->whereIn('project_id', $ids)->get()->groupBy('member_id');
-        $pivot = $tables->table($competition, 'final_judge');
-        $assigned = \Illuminate\Support\Facades\Schema::hasTable($pivot) ? DB::table($pivot)->whereIn('project_id', $ids)->get(['project_id', 'judge_id'])->groupBy('project_id') : collect();
-        $judgeNames = DB::table($tables->table($competition, 'judges'))->pluck('name', 'id');
+        [$assigned, $judgeNames] = $this->finalJudges($competition, $tables, $ids);
 
-        $rows = $members->map(function ($member) use ($sheets, $assigned, $judgeNames, $judged) {
+        $rows = $members->map(function ($member) use ($sheets, $assigned, $judgeNames, $judged, $picks) {
             $mine = ($sheets[$member->id] ?? collect())->keyBy('judge_id');
-            $judgeIds = collect($assigned[$member->project_id] ?? [])->pluck('judge_id')->merge($mine->keys())->map(fn ($id) => (int) $id)->unique();
+            $judgeIds = $assigned->get($member->project_id, collect())->merge($mine->keys())->map(fn ($id) => (int) $id)->unique();
             $member->judges = $judgeIds->filter(fn ($id) => isset($judgeNames[$id]))->map(fn ($id) => (object) [
                 'name' => $judgeNames[$id], 'total' => $mine->get($id)?->total, 'agree' => (bool) $mine->get($id)?->agree,
+                'choice' => $picks->get($member->project_id, collect())->get($id),
             ])->sortBy('name')->values();
             $member->result = $judged->get($member->id);
 
@@ -168,6 +208,17 @@ class TalentPoolController extends Controller
             'memberCount' => $rows->count(), 'scoredCount' => $rows->filter(fn ($member) => $member->result)->count(),
             'eligibleCount' => $rows->filter(fn ($member) => $member->result?->eligible)->count(),
         ];
+    }
+
+    /** Giám khảo được phân công chấm Chung kết: [[project_id => [judge_id, ...]], [judge_id => tên]]. */
+    private function finalJudges(Competition $competition, CompetitionTableManager $tables, array $projectIds): array
+    {
+        $pivot = $tables->table($competition, 'final_judge');
+        $assigned = \Illuminate\Support\Facades\Schema::hasTable($pivot)
+            ? DB::table($pivot)->whereIn('project_id', $projectIds ?: [0])->get(['project_id', 'judge_id'])->groupBy('project_id')->map(fn ($rows) => $rows->pluck('judge_id')->map(fn ($id) => (int) $id))
+            : collect();
+
+        return [$assigned, DB::table($tables->table($competition, 'judges'))->pluck('name', 'id')];
     }
 
     /** Dự án vào Chung kết: đã được duyệt vào Chung kết hoặc đang ở Vòng chung kết. */

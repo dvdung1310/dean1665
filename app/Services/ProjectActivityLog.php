@@ -37,11 +37,11 @@ class ProjectActivityLog
             'Trường / đơn vị' => (string) ($data['institution']['name'] ?? ''),
             'Tỉnh thành' => (string) ($data['province']['name'] ?? ''),
             'Cán bộ phụ trách' => $line($officer['name'] ?? null, $officer['position'] ?? null, $officer['unit'] ?? null, $officer['phone'] ?? null, $officer['email'] ?? null),
-            'Trưởng nhóm' => $line($leader['name'] ?? null, $leader['school'] ?? null, $leader['class'] ?? null, $leader['birth_date'] ?? null, $leader['phone'] ?? null, $leader['email'] ?? null, $leader['task'] ?? null),
+            'Trưởng nhóm' => $line($leader['name'] ?? null, $leader['school'] ?? null, $leader['class'] ?? null, $leader['birth_date'] ?? null, $leader['phone'] ?? null, $leader['email'] ?? null),
             'Thành viên' => $members->where('role', '!=', 'leader')->map(function ($member) use ($line) {
                 $info = json_decode($member->data ?: '{}', true) ?: [];
 
-                return $line($member->name, $info['school'] ?? null, $info['class'] ?? null, $info['birth_date'] ?? null, $member->phone, $member->email, $info['task'] ?? null);
+                return $line($member->name, $info['school'] ?? null, $info['class'] ?? null, $info['birth_date'] ?? null, $member->phone, $member->email);
             })->implode("\n"),
             'Giảng viên hướng dẫn' => collect($data['mentors'] ?? [])->map(fn ($mentor) => $line($mentor['name'] ?? null, $mentor['unit'] ?? null, $mentor['role'] ?? null, $mentor['phone'] ?? null, $mentor['email'] ?? null))->implode("\n"),
             'Ý tưởng' => (string) ($data['idea'] ?? ''),

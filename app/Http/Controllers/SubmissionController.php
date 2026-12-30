@@ -18,33 +18,34 @@ class SubmissionController extends Controller
  public function index(){return view('submissions.index',['competitions'=>Competition::with('image')->where('is_active',true)->where('submission_starts_at','<=',now())->where('submission_ends_at','>=',now())->latest()->get()]);}
  public function create(Competition $competition,OfficerAccount $officer){abort_unless($competition->is_active&&now()->between($competition->submission_starts_at,$competition->submission_ends_at),404);
   $account=auth('submitter')->user();
-  // Nộp bài cần tài khoản: chưa đăng nhập thì chọn Đăng nhập hoặc Đăng ký, xong quay lại trang này.
+  // Nộp bài cần tài khoản: chưa đăng nhập thì đăng nhập; chưa có công văn thì nộp công văn, xong quay lại trang này.
   if(!$account){session()->put('url.intended',route('submissions.create',$competition));return view('submissions.gate',['competition'=>$competition]);}
+  if(!$officer->hasLetter($account)){session()->put('url.intended',route('submissions.create',$competition));return redirect()->route('portal.letter');}
   $competition->load(['categories','audiences','institutions']);
-  return view('submissions.create',['competition'=>$competition,'account'=>$account]+$this->officerContext($competition,$account,$officer));}
- /** What the account brings to a project in this competition: its audiences, unit and saved letter. */
- private function officerContext(Competition $competition,Submitter $account,OfficerAccount $officer):array
+  return view('submissions.create',['competition'=>$competition,'account'=>$account]+$this->officerContext($competition,$account));}
+ /** What the account brings to a project in this competition: its audiences and unit. */
+ private function officerContext(Competition $competition,Submitter $account):array
  {
   $institution=$competition->institutions->find(OfficerAudiences::institutionId($competition,$account));
   return [
    'audiences'=>$competition->audiences->whereIn('id',OfficerAudiences::idsByName($competition,$account->audiences))->values(),
    'institution'=>$institution,
-   'hasLetter'=>$officer->hasLetter($account),
   ];
  }
  public function store(Request $r,Competition $competition,CompetitionTableManager $tm,CompetitionProjectQuota $quota,OfficerAccount $officer){abort_unless($competition->is_active&&now()->between($competition->submission_starts_at,$competition->submission_ends_at),403);
   $account=auth('submitter')->user();
   if(!$account)return redirect()->route('submissions.create',$competition);
+  if(!$officer->hasLetter($account)){session()->put('url.intended',route('submissions.create',$competition));return redirect()->route('portal.letter')->withErrors(['registration_letter'=>'Vui lòng nộp công văn cử dự thi trước khi nộp bài.']);}
   $status=$r->validate(['status'=>['required',\Illuminate\Validation\Rule::in(['draft','submitted'])]])['status'];
   $draft=$status==='draft';
   $rules=[
    'project_image_tokens'=>'prohibited',
-   'leader_name'=>'required|max:150','leader_school'=>'required|max:200','leader_class'=>'required|max:200','leader_birth_date'=>'required|date|before:today|after:1900-01-01','leader_task'=>'required|string|max:1000',
+   'leader_name'=>'required|max:150','leader_school'=>'required|max:200','leader_class'=>'required|max:200','leader_birth_date'=>'required|date|before:today|after:1900-01-01',
    'team_image_token'=>'required|uuid','project_title'=>'required|max:250','category_id'=>'required|integer','audience_id'=>'nullable|integer','idea'=>'required|max:10000','description'=>'required|max:30000','ai_usage'=>'nullable|string|max:5000','competition_history'=>'nullable|string|max:5000','new_development'=>'nullable|string|max:10000','explanation_token'=>'required|uuid','video_token'=>'required|uuid','explanation_content_pages'=>'required|integer|min:1|max:1000','evidence_tokens'=>'nullable|array|max:'.SubmissionFiles::evidenceMax($competition),'evidence_tokens.*'=>'uuid|distinct','minor_confirmation'=>'nullable|boolean',
   ] + ProjectMentors::rules(!$draft) + ProjectMembers::rules(!$draft);
   $r->merge(['members'=>ProjectMembers::withoutBlankRows($r->input('members'))]);
   if($draft){
-   foreach(['leader_name','leader_school','leader_class','leader_birth_date','leader_task','team_image_token','category_id','idea','description','explanation_token','video_token','explanation_content_pages'] as $field){
+   foreach(['leader_name','leader_school','leader_class','leader_birth_date','team_image_token','category_id','idea','description','explanation_token','video_token','explanation_content_pages'] as $field){
     if(is_array($rules[$field]))$rules[$field][0]='nullable';
     else $rules[$field]=preg_replace('/^required/', 'nullable', $rules[$field]);
    }
@@ -54,14 +55,13 @@ class SubmissionController extends Controller
   if(isset($d['category_id'])&&!$competition->categories->contains('id',(int)$d['category_id']))abort(422);
   if(!$draft&&empty($d['minor_confirmation'])&&\App\Support\MinorConfirmation::needed([$d['leader_birth_date']??null,...array_column($d['members']??[],'birth_date')]))throw ValidationException::withMessages(['minor_confirmation'=>\App\Support\MinorConfirmation::MESSAGE]);
   // Đối tượng, đơn vị và công văn lấy theo tài khoản cán bộ (Thông tin cán bộ).
-  $context=$this->officerContext($competition,$account,$officer);
+  $context=$this->officerContext($competition,$account);
   $ids=$context['audiences']->pluck('id');
   $requested=isset($d['audience_id'])?(int)$d['audience_id']:null;
   $d['audience_id']=$ids->count()===1?$ids->first():($ids->contains($requested)?$requested:null);
   if(!$draft){
    if($ids->isEmpty())throw ValidationException::withMessages(['audience_id'=>'Vui lòng cập nhật đối tượng dự thi trong Thông tin cán bộ.']);
    if(!$d['audience_id'])throw ValidationException::withMessages(['audience_id'=>'Vui lòng chọn đối tượng dự thi của dự án.']);
-   if(!$context['hasLetter'])throw ValidationException::withMessages(['registration_letter'=>'Vui lòng tải công văn cử dự thi trong Thông tin cán bộ.']);
   }
   $institution=$context['institution'];
   $d['institution_id']=$institution?->id;
@@ -87,8 +87,8 @@ class SubmissionController extends Controller
   $teamPath=isset($d['team_image_token'])?$this->consumeUpload($r,$d['team_image_token'],'team_image',"competitions/{$competition->id}/teams",$storedPaths)['path']:null;
   $baseRoundId=DB::table($tm->table($competition,'rounds'))->where('name','Vòng cơ sở')->value('id');
   $officerUnit=$institution?->name??$submitter->unit;
-  $projectId=DB::table($projects)->insertGetId(['code'=>'DA-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),'title'=>$d['project_title'],'category_id'=>$d['category_id']??null,'audience_id'=>$d['audience_id']??null,'current_round_id'=>$baseRoundId,'summary'=>Str::limit($d['idea']??'',1000,''),'status'=>$status,'submitted_by'=>$submitter->id,'submitted_at'=>$status==='submitted'?now():null,'data'=>json_encode(['institution'=>$institution?->only(['id','name']),'province'=>$province?->only(['id','name']),'officer'=>['name'=>$submitter->name,'position'=>$submitter->position,'unit'=>$officerUnit,'audiences'=>$d['officer_audiences'],'phone'=>$submitter->phone,'email'=>$submitter->email],'leader'=>['name'=>$d['leader_name']??null,'school'=>$d['leader_school']??null,'class'=>$d['leader_class']??null,'birth_date'=>$d['leader_birth_date']??null,'task'=>$d['leader_task']??null],'idea'=>$d['idea']??null,'description'=>$d['description']??null,'explanation_content_pages'=>$d['explanation_content_pages']??null,'minor_confirmation'=>!empty($d['minor_confirmation']),'additional_info'=>['ai_usage'=>$d['ai_usage']??null,'competition_history'=>$d['competition_history']??null,'new_development'=>$d['new_development']??null],'mentors'=>ProjectMentors::filledRows($d['mentors']??[]),'team_image'=>$teamPath,'project_images'=>[]],JSON_UNESCAPED_UNICODE),'created_at'=>now(),'updated_at'=>now()]);
-  if(filled($d['leader_name']??null))DB::table($members)->insert(['project_id'=>$projectId,'name'=>$d['leader_name'],'email'=>null,'phone'=>null,'role'=>'leader','data'=>json_encode(ProjectMembers::leaderData(['school'=>$d['leader_school']??null,'class'=>$d['leader_class']??null,'birth_date'=>$d['leader_birth_date']??null,'task'=>$d['leader_task']??null]),JSON_UNESCAPED_UNICODE),'created_at'=>now(),'updated_at'=>now()]);
+  $projectId=DB::table($projects)->insertGetId(['code'=>'DA-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),'title'=>$d['project_title'],'category_id'=>$d['category_id']??null,'audience_id'=>$d['audience_id']??null,'current_round_id'=>$baseRoundId,'summary'=>Str::limit($d['idea']??'',1000,''),'status'=>$status,'submitted_by'=>$submitter->id,'submitted_at'=>$status==='submitted'?now():null,'data'=>json_encode(['institution'=>$institution?->only(['id','name']),'province'=>$province?->only(['id','name']),'officer'=>['name'=>$submitter->name,'position'=>$submitter->position,'unit'=>$officerUnit,'audiences'=>$d['officer_audiences'],'phone'=>$submitter->phone,'email'=>$submitter->email],'leader'=>['name'=>$d['leader_name']??null,'school'=>$d['leader_school']??null,'class'=>$d['leader_class']??null,'birth_date'=>$d['leader_birth_date']??null],'idea'=>$d['idea']??null,'description'=>$d['description']??null,'explanation_content_pages'=>$d['explanation_content_pages']??null,'minor_confirmation'=>!empty($d['minor_confirmation']),'additional_info'=>['ai_usage'=>$d['ai_usage']??null,'competition_history'=>$d['competition_history']??null,'new_development'=>$d['new_development']??null],'mentors'=>ProjectMentors::filledRows($d['mentors']??[]),'team_image'=>$teamPath,'project_images'=>[]],JSON_UNESCAPED_UNICODE),'created_at'=>now(),'updated_at'=>now()]);
+  if(filled($d['leader_name']??null))DB::table($members)->insert(['project_id'=>$projectId,'name'=>$d['leader_name'],'email'=>null,'phone'=>null,'role'=>'leader','data'=>json_encode(ProjectMembers::leaderData(['school'=>$d['leader_school']??null,'class'=>$d['leader_class']??null,'birth_date'=>$d['leader_birth_date']??null]),JSON_UNESCAPED_UNICODE),'created_at'=>now(),'updated_at'=>now()]);
   foreach($d['members']??[] as $member)DB::table($members)->insert(['project_id'=>$projectId,'name'=>$member['name'],'email'=>$member['email']??null,'phone'=>$member['phone']??null,'role'=>'member','data'=>json_encode(ProjectMembers::memberData($member),JSON_UNESCAPED_UNICODE),'created_at'=>now(),'updated_at'=>now()]);
   $projectDir="competitions/{$competition->id}/projects/{$projectId}";
   $letter=$this->hasSavedLetter($submitter)?$this->copySavedLetter($submitter,$projectDir,$storedPaths):null;

@@ -21,6 +21,8 @@
     @if(session('success'))<div class="pt-flash success" role="status"><i class="fa-solid fa-circle-check"></i> {{ session('success') }}</div>@endif
     @if(session('error'))<div class="pt-flash error" role="alert"><i class="fa-solid fa-circle-exclamation"></i> {{ session('error') }}</div>@endif
 
+    @unless($hasLetter)<div class="pt-flash error" role="alert"><i class="fa-solid fa-triangle-exclamation"></i> <span>Tài khoản chưa có công văn cử dự thi. <a href="{{ route('portal.letter') }}" style="text-decoration:underline;font-weight:700">Nộp công văn</a> để có thể nộp bài.</span></div>@endunless
+
     <div class="pt-card">
         @if($projects->isEmpty())
             <div class="pt-empty">

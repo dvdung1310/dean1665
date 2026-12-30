@@ -1,6 +1,11 @@
 @extends('layouts.admin')
 @section('title','Quản lý dự án')
 @section('content')
+@php
+    // Cột của bảng: khóa => [tên, độ rộng]. Tiêu đề luôn hiện, các cột khác bật/tắt ở nút "Cột hiển thị".
+    $columns = \App\Services\Reports\FilteredProjectReport::COLUMNS;
+    $optionalColumns = \App\Services\Reports\FilteredProjectReport::OPTIONAL;
+@endphp
 @include('admin.competitions.projects.filter-styles')
 <style>
 .competition-export-menu{position:relative}
@@ -17,7 +22,17 @@
 .competition-export-menu>div>a span{display:flex;flex-direction:column;gap:2px}
 .competition-export-menu>div>a b{font-size:12px}
 .competition-export-menu>div>a em{color:#667085;font-size:10px;font-style:normal;line-height:1.4}
-@media(max-width:700px){.competition-export-menu{flex:1 1 100%}.competition-export-menu>summary{width:100%;box-sizing:border-box}}
+@foreach($columns as $key => [$label, $width])
+#project-table [data-col="{{ $key }}"]{width:{{ $width }}%!important}
+@endforeach
+.project-column-menu>summary{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;height:38px;padding:0 14px;border:1px solid #c7d3e4!important;border-radius:9px!important;background:#fff;color:#344054;font-size:12px;font-weight:800;white-space:nowrap}
+.competition-export-menu.project-column-menu>div{width:250px;max-height:min(520px,70vh);overflow-y:auto}
+#project-table td.project-multiline{white-space:pre-line}
+.competition-project-filters .project-column-menu>div>label{display:flex;flex-direction:row;align-items:center;gap:9px;padding:7px 8px;border-radius:6px;color:#172b4d;font-size:12px;font-weight:600;cursor:pointer}
+.project-column-menu>div>label:hover{background:#f0f5fc}
+.competition-project-filters .project-column-menu input{flex:none;width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:#0b3d91}
+.project-column-menu>div>button{width:100%;margin-top:4px;padding:8px;border:0;border-top:1px solid #e5eaf0;background:transparent;color:#0b3d91;font-size:12px;font-weight:700;cursor:pointer}
+@media(max-width:700px){.project-column-menu>summary{justify-content:center}.competition-export-menu{flex:1 1 100%}.competition-export-menu>summary{width:100%;box-sizing:border-box}}
 </style>
 <div class="competition-project-head">
     <div>
@@ -62,11 +77,23 @@
         @php
             $exportQuery = array_merge(['competition' => $competition], request()->except(['page', 'per_page']));
         @endphp
+        <details class="competition-export-menu project-column-menu" data-column-menu>
+            <summary><i class="fa-solid fa-table-columns"></i> Cột hiển thị <i class="fa-solid fa-chevron-down"></i></summary>
+            <div>
+                <small>Chọn cột muốn hiện</small>
+                @foreach($columns as $key => [$label])
+                    @continue($key === 'title')
+                    <label><input type="checkbox" value="{{ $key }}" autocomplete="off" @checked(!in_array($key, $optionalColumns, true))> {{ $label }}</label>
+                @endforeach
+                <button type="button" data-column-reset>Hiện tất cả</button>
+            </div>
+        </details>
         <details class="competition-export-menu">
             <summary class="competition-export-excel"><i class="fa-solid fa-file-excel"></i> Xuất Excel <i class="fa-solid fa-chevron-down"></i></summary>
             <div>
                 <small>Theo bộ lọc hiện tại</small>
-                <a href="{{ route('admin.competitions.reports.registrations', $exportQuery) }}"><i class="fa-solid fa-list-check"></i><span><b>01. Danh sách hồ sơ đăng ký / tiếp nhận</b><em>Bản tổng hợp – không có thông tin cá nhân chi tiết</em></span></a>
+                <a href="{{ route('admin.competitions.projects.export-filtered', $exportQuery) }}" data-export-filtered><i class="fa-solid fa-filter"></i><span><b>Xuất theo bộ lọc</b><em>Đúng các dự án đang lọc và các cột đang tích ở "Cột hiển thị"</em></span></a>
+                <a href="{{ route('admin.competitions.reports.registrations', $exportQuery) }}"><i class="fa-solid fa-list-check"></i><span><b>01. Danh sách hồ sơ đăng ký/tiếp nhận</b><em>Bản tổng hợp – không có thông tin cá nhân chi tiết</em></span></a>
                 @if(auth()->user()->canExportPersonalData($competition))
                     <a href="{{ route('admin.competitions.reports.registrations', $exportQuery + ['ban' => 'noi-bo']) }}" class="is-private"><i class="fa-solid fa-user-shield"></i><span><b>01. Danh sách hồ sơ – bản nội bộ</b><em>Có ngày sinh, SĐT, email thành viên, người hướng dẫn, cán bộ nộp bài</em></span></a>
                 @endif
@@ -74,28 +101,73 @@
             </div>
         </details>
         </div>
-        <div class="filter-extra filter-extra-row"><label><span>Sắp xếp theo điểm</span><select name="sort"><option value="">Mới nộp trước</option><option value="score_desc" @selected(($filters['sort']??'')==='score_desc')>Điểm cao → thấp</option><option value="score_asc" @selected(($filters['sort']??'')==='score_asc')>Điểm thấp → cao</option></select></label></div>
+        <div class="filter-extra filter-extra-row"><label><span>Sắp xếp theo điểm</span><select name="sort"><option value="">Mới nộp trước</option><option value="score_desc" @selected(($filters['sort']??'')==='score_desc')>Điểm cao → thấp</option><option value="score_asc" @selected(($filters['sort']??'')==='score_asc')>Điểm thấp → cao</option></select></label>
+            @include('admin.competitions.projects.multi-unit-filter')
+        </div>
     </form>
+    <script>
+    // Cột ẩn được nhớ trên trình duyệt này; chạy trước khi vẽ bảng để không bị nháy.
+    (() => {
+        const key = 'admin-project-hidden-columns-v2';
+        const widths = @json(collect($columns)->map(fn ($column) => $column[1]));
+        const boxes = [...document.querySelectorAll('[data-column-menu] input')];
+        const style = document.head.appendChild(document.createElement('style'));
+        const exportLink = document.querySelector('[data-export-filtered]');
+        const apply = () => {
+            const hidden = boxes.filter(box => !box.checked).map(box => box.value);
+            const shown = Object.keys(widths).filter(col => !hidden.includes(col));
+            const total = shown.reduce((sum, col) => sum + widths[col], 0);
+            style.textContent = hidden.map(col => `#project-table [data-col="${col}"]{display:none!important}`).join('')
+                + shown.map(col => `#project-table [data-col="${col}"]{width:${(widths[col] / total * 100).toFixed(3)}%!important}`).join('')
+                // Bật nhiều cột hơn mặc định: bảng cuộn ngang thay vì ép chữ.
+                + (total > 100 ? `.competition-project-table-wrap{overflow-x:auto!important}#project-table{min-width:${total * 12}px!important}` : '');
+            const url = new URL(exportLink.href);
+            url.searchParams.set('cols', shown.filter(col => col !== 'action').join(','));
+            exportLink.href = url;
+            return hidden;
+        };
+        const save = () => { const hidden = apply(); try { localStorage.setItem(key, JSON.stringify(hidden)); } catch {} };
+        // Lần đầu có các cột bổ sung: giữ lựa chọn cũ, cột bổ sung mặc định tắt.
+        const optional = @json($optionalColumns);
+        let saved = optional;
+        try { saved = JSON.parse(localStorage.getItem(key)) || [...(JSON.parse(localStorage.getItem('admin-project-hidden-columns')) || []), ...optional]; } catch {}
+        boxes.forEach(box => { box.checked = !saved.includes(box.value); box.addEventListener('change', save); });
+        document.querySelector('[data-column-reset]').addEventListener('click', () => { boxes.forEach(box => { box.checked = true; }); save(); });
+        const menu = document.querySelector('[data-column-menu]');
+        document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
+        apply();
+    })();
+    </script>
     <div class="competition-project-table-wrap">
-        <table class="competition-project-table compact">
-            <thead><tr><th>ID</th><th>Tiêu đề</th><th>Lĩnh vực</th><th>Đối tượng</th><th>Các vòng thi</th><th>Trạng thái</th><th>TK quản lý</th><th>Thời gian nộp</th><th>Điểm</th><th>Action</th></tr></thead>
+        <table class="competition-project-table compact" id="project-table">
+            <thead><tr>@foreach($columns as $key => [$label])<th data-col="{{ $key }}">{{ $label }}</th>@endforeach</tr></thead>
             <tbody>
             @forelse($projects as $project)
                 @php($officer=$project->data['officer']??[])
+                @php($registration=$registrations[$project->id])
                 <tr>
-                    <td>{{ $project->id }}</td>
-                    <td><div class="competition-project-title"><a href="{{ route('admin.competitions.projects.show',[$competition,$project->id]) }}">{{ $project->title }}</a></div></td>
-                    <td>{{ $categories[$project->category_id]??'—' }}</td>
-                    <td>{{ $audiences->find($project->audience_id)?->name ?? '—' }}</td>
-                    <td><form method="post" action="{{ route('admin.competitions.projects.round',[$competition,$project->id]) }}">@csrf @method('patch')<select class="project-round-select" name="current_round_id" data-project="{{ $project->id }}" onchange="this.form.submit()">@foreach($rounds as $round)<option value="{{ $round->id }}" data-score="{{ $roundScores[$project->id][$round->id]??'' }}" @selected((int)$project->current_round_id===(int)$round->id)>{{ $round->name }}</option>@endforeach</select></form></td>
-                    <td><form method="post" action="{{ route('admin.competitions.projects.status',[$competition,$project->id]) }}">@csrf @method('patch')<select class="project-status-select" name="status" onchange="this.form.submit()">@if($project->status==='hidden')<option value="hidden" selected disabled>Ẩn (cũ)</option>@endif<option value="draft" @selected($project->status==='draft')>Nháp</option><option value="submitted" @selected($project->status==='submitted')>Nộp chính thức</option><option value="reviewed" @selected($project->status==='reviewed')>Thẩm định</option></select></form></td>
-                    <td><a class="project-manager-link" href="mailto:{{ $officer['email']??'' }}">{{ $project->submitted_by??'—' }}</a><small class="project-manager-name">{{ $officer['name']??'' }}</small></td>
-                    <td>{{ $project->submitted_at ? \Carbon\Carbon::parse($project->submitted_at)->format('d/m/Y H:i') : '—' }}</td>
-                    <td @class(['score-difference-warning' => $scoreWarnings->has($project->id)])><b class="project-score" data-project-score="{{ $project->id }}">{{ $project->average_score!==null?number_format((float)$project->average_score,1):'0' }}</b></td>
-                    <td><div class="project-row-actions"><a href="{{ route('admin.competitions.projects.show',[$competition,$project->id]) }}"><i class="fa-regular fa-eye"></i> Xem</a><a href="{{ route('admin.competitions.projects.edit',[$competition,$project->id]) }}"><i class="fa-regular fa-pen-to-square"></i> Sửa</a><form method="post" action="{{ route('admin.competitions.projects.destroy',[$competition,$project->id]) }}" onsubmit="return confirm('Xóa vĩnh viễn dự án và các tệp lưu riêng của dự án?')">@csrf @method('delete')<button><i class="fa-regular fa-trash-can"></i> Xóa</button></form></div></td>
+                    <td data-col="id">{{ $project->id }}</td>
+                    <td data-col="code">{{ $registration['code'] ?: '—' }}</td>
+                    <td data-col="title"><div class="competition-project-title"><a href="{{ route('admin.competitions.projects.show',[$competition,$project->id]) }}">{{ $project->title }}</a></div></td>
+                    <td data-col="category">{{ $categories[$project->category_id]??'—' }}</td>
+                    <td data-col="audience">{{ $audiences->find($project->audience_id)?->name ?? '—' }}</td>
+                    <td data-col="province">{{ $projectProvinces[$project->id] ?? '—' }}</td>
+                    <td data-col="institution">{{ $registration['institution'] ?: '—' }}</td>
+                    <td data-col="sender">{{ $registration['sender'] ?: '—' }}</td>
+                    <td data-col="leader">{{ $registration['leader'] ?: '—' }}</td>
+                    <td data-col="members">{{ $registration['members'] ?: '—' }}</td>
+                    <td data-col="mentors" class="project-multiline">{{ $registration['mentors'] ?: '—' }}</td>
+                    <td data-col="round"><form method="post" action="{{ route('admin.competitions.projects.round',[$competition,$project->id]) }}">@csrf @method('patch')<select class="project-round-select" name="current_round_id" data-project="{{ $project->id }}" onchange="this.form.submit()">@foreach($rounds as $round)<option value="{{ $round->id }}" data-score="{{ $roundScores[$project->id][$round->id]??'' }}" @selected((int)$project->current_round_id===(int)$round->id)>{{ $round->name }}</option>@endforeach</select></form></td>
+                    <td data-col="status"><form method="post" action="{{ route('admin.competitions.projects.status',[$competition,$project->id]) }}">@csrf @method('patch')<select class="project-status-select" name="status" onchange="this.form.submit()">@if($project->status==='hidden')<option value="hidden" selected disabled>Ẩn (cũ)</option>@endif<option value="draft" @selected($project->status==='draft')>Nháp</option><option value="submitted" @selected($project->status==='submitted')>Nộp chính thức</option><option value="reviewed" @selected($project->status==='reviewed')>Thẩm định</option></select></form></td>
+                    <td data-col="state">{{ $registration['state'] ?: '—' }}</td>
+                    <td data-col="version">{{ $registration['version'] ?: '—' }}</td>
+                    <td data-col="manager"><a class="project-manager-link" href="mailto:{{ $officer['email']??'' }}">{{ $project->submitted_by??'—' }}</a><small class="project-manager-name">{{ $officer['name']??'' }}</small></td>
+                    <td data-col="submitted">{{ $project->submitted_at ? \Carbon\Carbon::parse($project->submitted_at)->format('d/m/Y H:i') : '—' }}</td>
+                    <td data-col="score" @class(['score-difference-warning' => $scoreWarnings->has($project->id)])><b class="project-score" data-project-score="{{ $project->id }}">{{ $project->average_score!==null?number_format((float)$project->average_score,1):'0' }}</b></td>
+                    <td data-col="action"><div class="project-row-actions"><a href="{{ route('admin.competitions.projects.show',[$competition,$project->id]) }}"><i class="fa-regular fa-eye"></i> Xem</a><a href="{{ route('admin.competitions.projects.edit',[$competition,$project->id]) }}"><i class="fa-regular fa-pen-to-square"></i> Sửa</a><form method="post" action="{{ route('admin.competitions.projects.destroy',[$competition,$project->id]) }}" onsubmit="return confirm('Xóa vĩnh viễn dự án và các tệp lưu riêng của dự án?')">@csrf @method('delete')<button><i class="fa-regular fa-trash-can"></i> Xóa</button></form></div></td>
                 </tr>
             @empty
-                <tr><td colspan="10"><div class="competition-project-empty"><i class="fa-regular fa-folder-open"></i><b>Chưa có dự án nào</b><span>Các bài dự thi sau khi nộp sẽ xuất hiện tại đây.</span></div></td></tr>
+                <tr><td colspan="{{ count($columns) }}"><div class="competition-project-empty"><i class="fa-regular fa-folder-open"></i><b>Chưa có dự án nào</b><span>Các bài dự thi sau khi nộp sẽ xuất hiện tại đây.</span></div></td></tr>
             @endforelse
             </tbody>
         </table>
@@ -104,5 +176,6 @@
 </section>
 <script>document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.project-round-select').forEach(select=>select.addEventListener('change',()=>{const score=select.options[select.selectedIndex].dataset.score;document.querySelector(`[data-project-score="${select.dataset.project}"]`).textContent=score!==''?Number(score).toFixed(1):'0'}));});</script>
 @include('admin.competitions.projects.filter-script')
+@include('admin.competitions.projects.multi-unit-script')
 @include('admin.partials.collapsible-filters')
 @endsection

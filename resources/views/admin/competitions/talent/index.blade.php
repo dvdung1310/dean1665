@@ -73,12 +73,12 @@
 
 <section class="rs-card">
     <h2>Thêm thí sinh nổi trội</h2>
-    <p>Chỉ xét thành viên của <b>{{ $finalistCount }}</b> dự án vào Chung kết. Lọc dự án rồi chọn thành viên cần đề xuất.</p>
+    <p>Chỉ xét thành viên của <b>{{ $finalistCount }}</b> dự án Chung kết <a href="{{ route('admin.competitions.talent.index', [$competition, 'muc' => \App\Http\Controllers\Admin\TalentPoolController::PROJECTS]) }}">được giám khảo chọn vào Talent Pool</a>. Lọc dự án rồi chọn thành viên cần đề xuất.</p>
     <form class="rs-actions talent-filter" method="get" action="{{ route('admin.competitions.talent.index', $competition) }}">
         <input type="search" name="q" value="{{ $keyword }}" placeholder="Mã hoặc tên dự án" aria-label="Mã hoặc tên dự án">
         <select name="audience_id" aria-label="Đối tượng"><option value="">Tất cả đối tượng</option>@foreach($audiences as $id => $name)<option value="{{ $id }}" @selected((string) ($filters['audience_id'] ?? '') === (string) $id)>{{ $name }}</option>@endforeach</select>
         <select name="category_id" aria-label="Lĩnh vực"><option value="">Tất cả lĩnh vực</option>@foreach($categories as $id => $name)<option value="{{ $id }}" @selected((string) ($filters['category_id'] ?? '') === (string) $id)>{{ $name }}</option>@endforeach</select>
-        <button class="rs-btn light" type="submit"><i class="fa-solid fa-filter"></i> Lọc dự án Chung kết</button>
+        <button class="rs-btn light" type="submit"><i class="fa-solid fa-filter"></i> Lọc dự án</button>
         @if($searching)<a class="rs-btn light" href="{{ route('admin.competitions.talent.index', $competition) }}">Đặt lại</a>@endif
     </form>
     @if($searching)
@@ -93,7 +93,7 @@
                 </div>
             </div>
         @empty
-            <p class="rs-empty">Không có dự án vào Chung kết phù hợp bộ lọc.</p>
+            <p class="rs-empty">Không có dự án Talent Pool phù hợp bộ lọc.</p>
         @endforelse
     @endif
 </section>

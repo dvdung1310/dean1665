@@ -22,22 +22,16 @@
             @method('put')
             <input type="hidden" name="status" value="submitted">
             @foreach([
-                'leader' => ['Trưởng nhóm dự thi', ['name'=>'Họ và tên', 'birth_date'=>'Ngày sinh', 'school'=>'Trường học', 'class'=>'Sinh viên năm thứ/lớp', 'task'=>'Phần việc trực tiếp thực hiện']],
+                'leader' => ['Trưởng nhóm dự thi', ['name'=>'Họ và tên', 'birth_date'=>'Ngày sinh', 'school'=>'Trường học', 'class'=>'Sinh viên năm thứ/lớp']],
             ] as $role => [$heading, $labels])
                 <fieldset>
                     <legend>{{ $heading }}</legend>
                     <div class="submission-grid">
                         @foreach($labels as $key => $label)
-                            @if($key === 'task')
-                                <label class="wide">{{ $label }}
-                                    <textarea name="{{ $role }}[{{ $key }}]" rows="2" maxlength="1000" placeholder="Mô tả phần việc trưởng nhóm trực tiếp thực hiện" @if($p->status!=='draft') required @endif>{{ old($role.'.'.$key, $p->data[$role][$key] ?? '') }}</textarea>
-                                </label>
-                            @else
                             <label>{{ $label }}
                                 <input name="{{ $role }}[{{ $key }}]" value="{{ old($role.'.'.$key, $p->data[$role][$key] ?? '') }}"
                                     type="{{ ['phone'=>'tel','email'=>'email','birth_date'=>'date'][$key] ?? 'text' }}" @if($key === 'phone') pattern="0[0-9]{9}" inputmode="numeric" maxlength="10" @endif @if($key === 'birth_date') max="{{ now()->subDay()->format('Y-m-d') }}" @endif @if($p->status!=='draft') required @endif>
                             </label>
-                            @endif
                         @endforeach
                     </div>
                     @if($role === 'leader')

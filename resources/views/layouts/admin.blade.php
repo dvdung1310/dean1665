@@ -59,7 +59,7 @@
         @php
             $accountMenus = [
                 ['admin.users.*', 'admin.users.index', 'Tài khoản đăng nhập admin', 'accounts.users.manage'],
-                ['admin.submitters.*', 'admin.submitters.index', 'Tài khoản người đại diện', 'accounts.submitters.manage'],
+                ['admin.submitters.*', 'admin.submitters.index', 'Tài khoản cán bộ nộp bài', 'accounts.submitters.manage'],
                 ['admin.judge-accounts.*', 'admin.judge-accounts.index', 'Tài khoản cán bộ chấm thi', 'accounts.judges.manage'],
                 ['admin.roles.*', 'admin.roles.index', 'Phân quyền tính năng', 'accounts.permissions.manage'],
             ];

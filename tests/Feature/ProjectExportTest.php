@@ -113,6 +113,9 @@ class ProjectExportTest extends TestCase
         $tables=app(CompetitionTableManager::class);
         $tables->provision($competition);
         $projects=$tables->table($competition,'projects');
+        $long=CompetitionCategory::create(['competition_id'=>$competition->id,'name'=>'Giáo dục/văn hóa: du lịch, tài chính và dịch vụ','sort_order'=>2]);
+        $audience=$competition->audiences()->create(['name'=>'Khối THPT']);
+        DB::table($projects)->insert(['code'=>'DA-00','title'=>'Dự án giáo dục','category_id'=>$long->id,'audience_id'=>$audience->id,'status'=>'submitted','created_at'=>now()->subDay(),'updated_at'=>now()]);
         $matching=DB::table($projects)->insertGetId(['code'=>'DA-01','title'=>'Dự án xuất hiện','category_id'=>$category->id,'status'=>'submitted','data'=>json_encode([
             'officer' => ['name' => 'Nguyễn Văn A'],
             'mentors' => [['name' => 'Nguyễn Minh An', 'unit' => 'Trường A', 'role' => 'Hướng dẫn chuyên môn']],
@@ -126,19 +129,28 @@ class ProjectExportTest extends TestCase
 
         $temporary=tempnam(sys_get_temp_dir(),'project-export-');
         file_put_contents($temporary,$response->streamedContent());
-        $sheet=IOFactory::load($temporary)->getActiveSheet();
+        $book=IOFactory::load($temporary);
+        $sheet=$book->getActiveSheet();
         $values=collect($sheet->toArray())->flatten()->implode('|');
         @unlink($temporary);
 
         $this->assertStringContainsString('Dự án xuất hiện',$values);
         $this->assertStringContainsString('Giám khảo A',$values);
         $this->assertSame('Người hướng dẫn 1', $sheet->getCell('R2')->getValue());
-        $this->assertSame('Nguyễn Minh An', $sheet->getCell('R4')->getValue());
-        $this->assertSame('Trường A', $sheet->getCell('S4')->getValue());
-        $this->assertSame('Hướng dẫn chuyên môn', $sheet->getCell('T4')->getValue());
+        $this->assertSame('Nguyễn Minh An', $sheet->getCell('R5')->getValue());
+        $this->assertSame('Trường A', $sheet->getCell('S5')->getValue());
+        $this->assertSame('Hướng dẫn chuyên môn', $sheet->getCell('T5')->getValue());
         $this->assertStringNotContainsString('Dự án bị ẩn',$values);
         $this->assertSame('thin',$sheet->getStyle('A4')->getBorders()->getBottom()->getBorderStyle());
         $this->assertSame('808080',$sheet->getStyle('B4')->getBorders()->getRight()->getColor()->getRGB());
         $this->assertTrue($sheet->getShowGridlines());
+
+        // Mỗi lĩnh vực / đối tượng có dự án là một tab, đánh số lại từ 1.
+        $this->assertSame(['Danh sách dự án','LV1. Công nghệ','LV2. Giáo dục văn hóa du lịch,…','ĐT1. Khối THPT','ĐT2. (Chưa chọn)'],$book->getSheetNames());
+        $technology=$book->getSheetByName('LV1. Công nghệ');
+        $this->assertSame([1,'Dự án xuất hiện'],[$technology->getCell('A4')->getValue(),$technology->getCell('B4')->getValue()]);
+        $this->assertSame('Nguyễn Minh An',$technology->getCell('R4')->getValue());
+        $this->assertSame(4,$technology->getHighestDataRow());
+        $this->assertSame('Dự án giáo dục',$book->getSheetByName('ĐT1. Khối THPT')->getCell('B4')->getValue());
     }
 }

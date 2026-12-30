@@ -6,7 +6,7 @@ use App\Models\Setting;
 
 /**
  * Bật/tắt đăng ký và đăng nhập tài khoản cán bộ nộp bài (cấu hình trong Admin > Cấu hình).
- * Mặc định: mở đăng ký, tắt đăng nhập (giai đoạn đầu chưa ai có tài khoản).
+ * Mặc định mở cả hai. Quên mật khẩu đi theo công tắc đăng nhập.
  */
 final class OfficerPortal
 {
@@ -20,7 +20,7 @@ final class OfficerPortal
 
     public static function loginEnabled(): bool
     {
-        return self::flag(self::LOGIN_KEY, false);
+        return self::flag(self::LOGIN_KEY, true);
     }
 
     /** Trang dành cho khách chưa đăng nhập: đăng nhập nếu mở, nếu không thì đăng ký, nếu cả hai tắt thì trang chủ. */

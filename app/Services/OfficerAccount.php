@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/** Thông tin cán bộ lưu trên tài khoản: đối tượng dự thi, đơn vị và công văn — dùng cho Đăng ký và Thông tin cán bộ. */
+/** Thông tin cán bộ lưu trên tài khoản: đối tượng dự thi, đơn vị và công văn — dùng cho Đăng ký, Thông tin cán bộ, form quản trị và import Excel. */
 class OfficerAccount
 {
     public function __construct(private CompetitionProjectQuota $quota) {}
@@ -94,7 +94,7 @@ class OfficerAccount
         }
 
         return $competition->institutions()->create([
-            'name' => $name, 'description' => 'Cán bộ nộp bài tự thêm', 'quota_group' => $group, 'parent_id' => $province->id,
+            'name' => $name, 'description' => 'Thêm từ tài khoản cán bộ nộp bài', 'quota_group' => $group, 'parent_id' => $province->id,
         ]);
     }
 

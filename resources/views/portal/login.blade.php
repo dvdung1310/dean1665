@@ -10,6 +10,7 @@
 .officer-login .officer-login__register{margin:16px 0 0;color:#475467;font-size:14px;text-align:center}
 .officer-login .officer-login__register a{color:#0b3d91;font-weight:800}
 .officer-login .officer-login__register a:hover{text-decoration:underline}
+.officer-login__success{margin:0 0 16px;padding:12px 14px;border:1px solid #abefc6;border-radius:8px;background:#ecfdf3;color:#067647;font-size:14px}
 .password-field{position:relative;display:block}
 .password-field input{box-sizing:border-box;width:100%;padding-right:42px!important}
 .submission-page .password-field button{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:32px;height:32px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#667085;cursor:pointer}
@@ -22,6 +23,7 @@
             <h1>Đăng nhập tài khoản Cán bộ nộp bài</h1>
             <p>Đăng nhập để xem dự án và tài liệu đã nộp.</p>
         </header>
+        @if(session('success'))<p class="officer-login__success" role="status">{{ session('success') }}</p>@endif
         @if($errors->any())<p class="submission-error" role="alert">{{ $errors->first() }}</p>@endif
 
         <form method="post">
@@ -34,7 +36,9 @@
                     <label class="portal-remember"><input type="checkbox" name="remember"> Ghi nhớ đăng nhập</label>
                     <div class="step-actions"><button type="submit">Đăng nhập</button></div>
                 </div>
-                @if(\App\Support\OfficerPortal::registerEnabled())<p class="officer-login__register">Chưa có tài khoản? <a href="{{ route('portal.register') }}">Đăng ký tài khoản Cán bộ nộp bài</a></p>@endif
+                <p class="officer-login__register"><a href="{{ route('portal.password.request') }}">Quên mật khẩu?</a></p>
+                @if(\App\Support\OfficerPortal::registerEnabled())<p class="officer-login__register">Chưa có tài khoản? <a href="{{ route('portal.register') }}">Đăng ký tài khoản Cán bộ nộp bài</a></p>
+                @else<p class="officer-login__register">Chưa có tài khoản? <a href="{{ route('contact') }}">Liên hệ ban tổ chức</a> để được cấp.</p>@endif
             </fieldset>
         </form>
     </div>
